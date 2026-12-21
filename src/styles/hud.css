@@ -1485,7 +1485,8 @@ body,
     overflow-y: visible !important;
   }
 
-  .hud-controls-panel {
+  .hud-keys,
+  .hud-records {
     display: none !important;
   }
 
@@ -1540,7 +1541,8 @@ body,
     min-height: 40px;
   }
 
-  .hud-controls-panel {
+  .hud-keys,
+  .hud-records {
     display: none !important;
   }
 }
