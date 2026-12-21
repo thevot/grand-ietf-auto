@@ -1401,14 +1401,38 @@ body,
   .hud-top-left {
     gap: 5px;
     max-width: 100%;
+    min-width: 0;
   }
 
-  /* Quick action bar wraps instead of overflowing off the right edge */
+  .hud-top-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  /* Take top-center toast stack out of row-1 flow so it never pushes top-right down */
+  .hud-top-center {
+    position: fixed;
+    top: max(62px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: 86vw;
+    pointer-events: none;
+    z-index: 25;
+  }
+
+  /* Quick action bar wraps cleanly instead of overflowing off the right edge */
   .hud-controls-panel {
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 4px;
     max-width: 100%;
+    min-width: 0;
   }
 
   .hud-card {
@@ -1521,7 +1545,11 @@ body,
 
   .hud-map-box canvas {
     max-width: 100%;
+    max-height: calc(100dvh - 110px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    width: auto !important;
     height: auto !important;
+    margin: 0 auto;
+    display: block;
   }
 
   .hud-map-header,
@@ -1625,10 +1653,10 @@ body,
     line-height: 1.25;
   }
 
-  /* Pager at upper-center so it never collides with bottom prompt or touch buttons */
+  /* Pager sits above prompt & touch controls so it never overlaps top-left stats */
   .hud-pager {
-    top: max(68px, env(safe-area-inset-top));
-    bottom: auto;
+    top: auto;
+    bottom: 184px;
     width: min(340px, 88vw);
     padding: 6px 10px;
   }
@@ -1660,6 +1688,24 @@ body,
 
 /* Short landscape phones: make split modals side-by-side again & tighten heights */
 @media (max-height: 500px) and (orientation: landscape) {
+  .hud-row:first-child {
+    flex-wrap: nowrap;
+  }
+
+  .hud-menu-card {
+    padding: 10px 16px;
+    gap: 4px;
+  }
+
+  .hud-menu-title {
+    font-size: 26px;
+  }
+
+  .hud-menu-footer {
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+
   .hud-dex-split {
     display: grid;
     grid-template-columns: 200px 1fr;
@@ -1678,6 +1724,11 @@ body,
   .hud-minimap {
     width: 96px;
     height: 72px;
+  }
+
+  .hud-pager {
+    bottom: 64px;
+    max-width: 56vw;
   }
 
   .hud-prompt {
