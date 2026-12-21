@@ -18,13 +18,13 @@ function el<K extends keyof HTMLElementTagNameMap>(
 export function resolveJoystickDirections(
   dx: number,
   dy: number,
-  deadzone = 14,
+  deadzone = 12,
 ): { up: boolean; down: boolean; left: boolean; right: boolean } {
   const dist = Math.hypot(dx, dy);
   if (dist < deadzone) {
     return { up: false, down: false, left: false, right: false };
   }
-  const threshold = Math.max(deadzone * 0.6, dist * 0.38);
+  const threshold = Math.max(deadzone * 0.6, dist * 0.52);
   return {
     up: dy < -threshold,
     down: dy > threshold,

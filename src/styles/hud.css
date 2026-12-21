@@ -1448,8 +1448,29 @@ body,
   }
 
   .hud-modal-box {
-    width: min(96vw, 760px);
-    padding: 12px 14px;
+    width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-width: 720px;
+    padding: 14px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .hud-dex-layout,
+  .hud-dex-grid,
+  .hud-missions-grid,
+  .hud-mission-grid,
+  .hud-settings-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .hud-modal-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hud-setting-row {
+    flex-wrap: wrap;
+    gap: 8px;
   }
 }
 
