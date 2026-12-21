@@ -1446,3 +1446,106 @@ body,
     min-height: 40px;
   }
 }
+
+/* Virtual Touch Controls (Phase 2 — shown only on coarse-pointer / touch devices) */
+.touch-controls {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding:
+    0
+    max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 15;
+}
+
+@media (pointer: coarse) {
+  .touch-controls {
+    display: flex;
+  }
+}
+
+.touch-controls--hidden {
+  display: none !important;
+}
+
+.touch-joy-base {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(14, 20, 27, 0.55);
+  border: 2px solid rgba(231, 191, 109, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-joy-knob {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(231, 191, 109, 0.78);
+  border: 2px solid #f4eee3;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.touch-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.touch-actions-row {
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  min-width: 56px;
+  min-height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(231, 191, 109, 0.5);
+  background: rgba(14, 20, 27, 0.65);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-btn--small {
+  min-width: 48px;
+  min-height: 44px;
+  font-size: 10px;
+}
+
+.touch-btn--primary {
+  min-width: 64px;
+  min-height: 60px;
+  border-color: rgba(87, 214, 230, 0.75);
+}
+
+.touch-btn--highlight {
+  border-color: #69d18c;
+  color: #69d18c;
+}
+
+.touch-btn--pressed {
+  background: rgba(231, 191, 109, 0.35);
+  transform: scale(0.94);
+}

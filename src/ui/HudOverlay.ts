@@ -19,6 +19,7 @@ import { MissionBoardModal } from './MissionBoardModal';
 import { RfcDexModal } from './RfcDexModal';
 import { SettingsModal } from './SettingsModal';
 import { ShopModal } from './ShopModal';
+import { TouchControlsOverlay } from './TouchControlsOverlay';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -114,6 +115,7 @@ export class HudOverlay {
   private unsubscribeShop: (() => void) | null = null;
   private readonly mainMenuOverlay: MainMenuOverlay;
   private readonly settingsModal: SettingsModal;
+  private readonly touchControls: TouchControlsOverlay;
   private readonly activeMissionCardEl: HTMLElement;
   private readonly activeMissionCodeEl: HTMLElement;
   private readonly activeMissionTitleEl: HTMLElement;
@@ -514,11 +516,13 @@ export class HudOverlay {
     this.pagerBodyEl = el('div', 'hud-pager-body');
     this.pagerEl.append(this.pagerTitleEl, this.pagerBodyEl);
 
+    this.touchControls = new TouchControlsOverlay();
     this.root.append(
       topRow,
       this.promptEl,
       this.pagerEl,
       bottomRow,
+      this.touchControls.element,
       this.fullMapModalEl,
       this.rfcDexModal.element,
       this.cheatConsoleModal.element,
@@ -939,6 +943,13 @@ export class HudOverlay {
 
     // Radio Ticker
     this.radioBarEl.textContent = `📻 ${snap.radioStationName} · ${snap.radioTicker}`;
+
+    this.touchControls.sync({
+      visible: this.activeModal === 'none',
+      mode: snap.mode,
+      canEnterCar: snap.nearbyVehicleSpec !== null,
+      canInteract: snap.promptText !== null && snap.promptText.includes('[E]'),
+    });
 
     if (snap.promptText) {
       this.promptEl.textContent = snap.promptText;
