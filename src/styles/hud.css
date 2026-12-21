@@ -1457,10 +1457,36 @@ body,
 
   .hud-dex-layout,
   .hud-dex-grid,
+  .hud-dex-split,
   .hud-missions-grid,
   .hud-mission-grid,
   .hud-settings-grid {
-    grid-template-columns: 1fr !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    overflow-y: auto !important;
+  }
+
+  .hud-dex-box,
+  .hud-dex-body {
+    height: auto !important;
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    overflow-y: auto !important;
+  }
+
+  .hud-dex-list {
+    width: 100% !important;
+    max-height: 180px !important;
+    overflow-y: auto !important;
+  }
+
+  .hud-dex-detail {
+    width: 100% !important;
+    overflow-y: visible !important;
+  }
+
+  .hud-controls-panel {
+    display: none !important;
   }
 
   .hud-modal-header {
@@ -1477,6 +1503,10 @@ body,
 @media (pointer: coarse) {
   .hud-btn {
     min-height: 40px;
+  }
+
+  .hud-controls-panel {
+    display: none !important;
   }
 }
 
