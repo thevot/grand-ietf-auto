@@ -4,6 +4,7 @@ import { generateProceduralAssets } from '../assets/ProceduralArt';
 import type { RadioEngine } from '../audio/RadioEngine';
 import type { SynthAudio } from '../audio/SynthAudio';
 import { GAME_CONFIG } from '../core/Config';
+import { virtualInput } from '../core/VirtualInput';
 import { getVehicleSpecById, loadDialogues, loadVehicleSpecs } from '../core/ContentLoader';
 import type { CheatCode, EventBus } from '../core/EventBus';
 import type { GameStore } from '../core/GameStore';
@@ -1421,6 +1422,25 @@ export class WorldScene extends Phaser.Scene {
         this.performFootPunch();
       }
     });
+    virtualInput.onAction = (action) => {
+      if (action === 'enter') {
+        this.toggleVehicleEntry();
+      } else if (action === 'interact') {
+        this.handleWorldInteract();
+      } else if (action === 'space') {
+        if (!this.activeVehicle && !this.inputPaused && this.bustedFreezeMs <= 0) {
+          if (this.player.tryJump()) {
+            this.services.audio.playFootJump();
+          }
+        }
+      } else if (action === 'primary') {
+        if (this.activeVehicle) {
+          triggerHorn();
+        } else {
+          this.performFootPunch();
+        }
+      }
+    };
     // Left-click directly on the game canvas also punches while on foot
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.leftButtonDown() && !this.activeVehicle) {
@@ -1818,10 +1838,17 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
-    const up = !this.inputPaused && (this.keys.w.isDown || this.keys.cursors.up.isDown);
-    const down = !this.inputPaused && (this.keys.s.isDown || this.keys.cursors.down.isDown);
-    const left = !this.inputPaused && (this.keys.a.isDown || this.keys.cursors.left.isDown);
-    const right = !this.inputPaused && (this.keys.d.isDown || this.keys.cursors.right.isDown);
+    const up =
+      !this.inputPaused && (this.keys.w.isDown || this.keys.cursors.up.isDown || virtualInput.up);
+    const down =
+      !this.inputPaused &&
+      (this.keys.s.isDown || this.keys.cursors.down.isDown || virtualInput.down);
+    const left =
+      !this.inputPaused &&
+      (this.keys.a.isDown || this.keys.cursors.left.isDown || virtualInput.left);
+    const right =
+      !this.inputPaused &&
+      (this.keys.d.isDown || this.keys.cursors.right.isDown || virtualInput.right);
 
     let currentSpeedKmh = 0;
     let isDrifting = false;
@@ -1839,7 +1866,7 @@ export class WorldScene extends Phaser.Scene {
             throttle: up ? 1 : 0,
             brake: down ? 1 : 0,
             steer: (right ? 1 : 0) - (left ? 1 : 0),
-            handbrake: this.keys.space.isDown,
+            handbrake: this.keys.space.isDown || virtualInput.space,
           };
 
       const surface = getSurfaceType(this.activeVehicle.x, this.activeVehicle.y);
@@ -1850,7 +1877,7 @@ export class WorldScene extends Phaser.Scene {
         const b = this.activeVehicle.getBody();
         this.activeVehicle.sprite.setVelocity(b.velocity.x * 0.88, b.velocity.y * 0.88);
       }
-      this.activeVehicle.syncLights(true, down || this.keys.space.isDown);
+      this.activeVehicle.syncLights(true, down || this.keys.space.isDown || virtualInput.space);
       currentSpeedKmh = wrecked
         ? Math.round(
             Math.hypot(
@@ -2014,7 +2041,7 @@ export class WorldScene extends Phaser.Scene {
 
       const cBody = carrier?.getBody();
       const playerInWater = isPointInWater(this.player.x, this.player.y);
-      const wantSprint = !this.inputPaused && this.keys.shift.isDown;
+      const wantSprint = !this.inputPaused && (this.keys.shift.isDown || virtualInput.shift);
       const footJump = this.player.stepOnFoot(
         turnInput,
         moveInput,
@@ -2168,7 +2195,7 @@ export class WorldScene extends Phaser.Scene {
     const hornHeld =
       Boolean(this.activeVehicle) &&
       !this.inputPaused &&
-      (this.keys.ctrl.isDown || this.keys.h.isDown);
+      (this.keys.ctrl.isDown || this.keys.h.isDown || virtualInput.horn);
     this.services.missions.notifyHum(px, py, hornHeld, dtMs);
     // Keep honking audibly while humming inside the IETF ring so the hum feels like a hum
     if (this.humHornCooldownMs > 0) this.humHornCooldownMs -= dtMs;

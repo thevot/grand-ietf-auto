@@ -1392,8 +1392,20 @@ body,
 }
 
 @media (max-width: 900px), (max-height: 520px) {
+  .hud-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
   .hud-card {
     padding: 6px 10px;
+    max-width: 100%;
+  }
+
+  .hud-minimap-wrap,
+  .hud-minimap {
+    max-width: 120px;
+    max-height: 92px;
   }
 
   .hud-title {

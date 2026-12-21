@@ -1,33 +1,4 @@
-export interface TouchKeyDef {
-  key: string;
-  code: string;
-  keyCode: number;
-}
-
-const KEYS: Record<string, TouchKeyDef> = {
-  up: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
-  down: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
-  left: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
-  right: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
-  space: { key: ' ', code: 'Space', keyCode: 32 },
-  shift: { key: 'Shift', code: 'ShiftLeft', keyCode: 16 },
-  ctrl: { key: 'Control', code: 'ControlLeft', keyCode: 17 },
-  f: { key: 'f', code: 'KeyF', keyCode: 70 },
-  e: { key: 'e', code: 'KeyE', keyCode: 69 },
-  h: { key: 'h', code: 'KeyH', keyCode: 72 },
-};
-
-function emitKey(def: TouchKeyDef, type: 'keydown' | 'keyup'): void {
-  const evt = new KeyboardEvent(type, {
-    key: def.key,
-    code: def.code,
-    bubbles: true,
-    cancelable: true,
-  });
-  Object.defineProperty(evt, 'keyCode', { get: () => def.keyCode });
-  Object.defineProperty(evt, 'which', { get: () => def.keyCode });
-  window.dispatchEvent(evt);
-}
+import { resetVirtualInput, virtualInput, type VirtualAction } from '../core/VirtualInput';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -75,7 +46,6 @@ export class TouchControlsOverlay {
   private activeJoyPointerId: number | null = null;
   private joyOriginX = 0;
   private joyOriginY = 0;
-  private readonly heldKeys = new Set<string>();
   private mode: 'foot' | 'driving' = 'foot';
   private isOpen = true;
 
@@ -108,21 +78,31 @@ export class TouchControlsOverlay {
       if (e.pointerId !== this.activeJoyPointerId) return;
       this.activeJoyPointerId = null;
       this.joyKnob.style.transform = 'translate(0px, 0px)';
-      this.setKeyHeld('up', false);
-      this.setKeyHeld('down', false);
-      this.setKeyHeld('left', false);
-      this.setKeyHeld('right', false);
+      virtualInput.up = false;
+      virtualInput.down = false;
+      virtualInput.left = false;
+      virtualInput.right = false;
     };
     this.joyBase.addEventListener('pointerup', endJoy);
     this.joyBase.addEventListener('pointercancel', endJoy);
 
     // Right: Contextual Action Buttons
     const actions = el('div', 'touch-actions');
-    this.useBtn = this.makeHoldButton('touch-btn touch-btn--small touch-btn--use', 'USE', 'e');
-    this.enterBtn = this.makeHoldButton('touch-btn touch-btn--enter', 'CAR', 'f');
+    this.useBtn = this.makeActionButton('touch-btn touch-btn--small touch-btn--use', 'USE', 'interact');
+    this.enterBtn = this.makeActionButton('touch-btn touch-btn--enter', 'CAR', 'enter');
     this.sprintBtn = this.makeHoldButton('touch-btn touch-btn--small', 'RUN', 'shift');
-    this.primaryActionBtn = this.makeHoldButton('touch-btn touch-btn--small', 'HIT', 'ctrl');
-    this.spaceBtn = this.makeHoldButton('touch-btn touch-btn--primary', 'JUMP', 'space');
+    this.primaryActionBtn = this.makeActionButton(
+      'touch-btn touch-btn--small',
+      'HIT',
+      'primary',
+      'horn',
+    );
+    this.spaceBtn = this.makeActionButton(
+      'touch-btn touch-btn--primary',
+      'JUMP',
+      'space',
+      'space',
+    );
 
     const topRow = el('div', 'touch-actions-row');
     topRow.append(this.useBtn, this.sprintBtn, this.primaryActionBtn);
@@ -134,20 +114,46 @@ export class TouchControlsOverlay {
     window.addEventListener('blur', this.onWindowBlur);
   }
 
-  private makeHoldButton(className: string, label: string, keyName: string): HTMLButtonElement {
+  private makeHoldButton(
+    className: string,
+    label: string,
+    flag: 'shift' | 'space' | 'horn',
+  ): HTMLButtonElement {
     const btn = el('button', className, label);
     btn.type = 'button';
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       btn.classList.add('touch-btn--pressed');
       btn.setPointerCapture(e.pointerId);
-      const targetKey = keyName === 'ctrl' && this.mode === 'driving' ? 'h' : keyName;
-      this.setKeyHeld(targetKey, true);
+      virtualInput[flag] = true;
     });
     const release = () => {
       btn.classList.remove('touch-btn--pressed');
-      this.setKeyHeld(keyName, false);
-      if (keyName === 'ctrl') this.setKeyHeld('h', false);
+      virtualInput[flag] = false;
+    };
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    return btn;
+  }
+
+  private makeActionButton(
+    className: string,
+    label: string,
+    action: VirtualAction,
+    holdFlag?: 'space' | 'horn',
+  ): HTMLButtonElement {
+    const btn = el('button', className, label);
+    btn.type = 'button';
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.classList.add('touch-btn--pressed');
+      btn.setPointerCapture(e.pointerId);
+      if (holdFlag) virtualInput[holdFlag] = true;
+      virtualInput.onAction?.(action);
+    });
+    const release = () => {
+      btn.classList.remove('touch-btn--pressed');
+      if (holdFlag) virtualInput[holdFlag] = false;
     };
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
@@ -163,30 +169,14 @@ export class TouchControlsOverlay {
     this.joyKnob.style.transform = `translate(${dx * clamped}px, ${dy * clamped}px)`;
 
     const dirs = resolveJoystickDirections(dx, dy);
-    this.setKeyHeld('up', dirs.up);
-    this.setKeyHeld('down', dirs.down);
-    this.setKeyHeld('left', dirs.left);
-    this.setKeyHeld('right', dirs.right);
-  }
-
-  private setKeyHeld(name: string, down: boolean): void {
-    const def = KEYS[name];
-    if (!def) return;
-    if (down && !this.heldKeys.has(name)) {
-      this.heldKeys.add(name);
-      emitKey(def, 'keydown');
-    } else if (!down && this.heldKeys.has(name)) {
-      this.heldKeys.delete(name);
-      emitKey(def, 'keyup');
-    }
+    virtualInput.up = dirs.up;
+    virtualInput.down = dirs.down;
+    virtualInput.left = dirs.left;
+    virtualInput.right = dirs.right;
   }
 
   public releaseAll(): void {
-    for (const name of Array.from(this.heldKeys)) {
-      const def = KEYS[name];
-      if (def) emitKey(def, 'keyup');
-    }
-    this.heldKeys.clear();
+    resetVirtualInput();
     this.activeJoyPointerId = null;
     this.joyKnob.style.transform = 'translate(0px, 0px)';
   }
