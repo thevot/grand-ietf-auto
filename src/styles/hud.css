@@ -1489,6 +1489,41 @@ body,
     display: none !important;
   }
 
+  /* Compact, essential notifications on mobile */
+  .hud-toast-stack {
+    top: max(54px, env(safe-area-inset-top)) !important;
+    gap: 4px !important;
+    max-width: 82vw !important;
+  }
+
+  .hud-toast {
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+
+  .hud-pager {
+    padding: 7px 10px !important;
+    max-width: 82vw !important;
+    font-size: 11px !important;
+  }
+
+  .hud-pager-title {
+    font-size: 9px !important;
+  }
+
+  .hud-pager-body {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+  }
+
+  .hud-prompt {
+    bottom: 132px !important;
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    max-width: 86vw !important;
+  }
+
   .hud-modal-header {
     flex-wrap: wrap;
     gap: 8px;
