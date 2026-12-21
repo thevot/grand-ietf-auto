@@ -10,6 +10,16 @@
 
 **GRAND IETF AUTO: RFC City** is a fast, free, open-source 2D top-down arcade sandbox inspired by *GTA 1 / GTA 2* where Internet concepts, IETF culture, and real RFCs become cars, buildings, city events, missions, and absurd situations — all running 100% locally in your browser with zero accounts, zero tracking, and zero backend.
 
+## Screenshots
+
+![GRAND IETF AUTO: RFC City Main Menu](docs/screenshots/01-main-menu.png)
+
+| Gameplay at `127.0.0.1` | Driving & Pursuit |
+| :---: | :---: |
+| ![Gameplay at Spawn](docs/screenshots/02-gameplay-spawn.png) | ![Driving TCP Classic](docs/screenshots/03-driving-pursuit.png) |
+| **Tactical City Map (`M`)** | **RFC Dex (`TAB`)** |
+| ![Full Tactical Map](docs/screenshots/04-tactical-map.png) | ![RFC Dex](docs/screenshots/05-rfc-dex.png) |
+
 ## Highlights
 
 - **Open World (`5200 × 3900` · 10 Themed Zones):** Explore *Localhost (`127.0.0.1`)*, *DNS Square*, *Downtown Core*, *Port 80 Harbor*, *Transport District* (`503 Garage` + `RFC Tunnel`), *Packet Park* (pond, wooden footbridges, pigeons & `418 Café`), *IETF Campus*, *BGP Cargo Port*, *Loopback Heights*, and *SYN-ACK Beach* along a continuous East & South coastline with piers, moored boats, and foam waves.
