@@ -1,0 +1,58 @@
+{
+  "citizen": [
+    "Have you tried turning it off and on again?",
+    "I'm just heading to 200 OK Diner.",
+    "Where did 404 Store go? I swear it was here yesterday.",
+    "301 Motel moved permanently... again!",
+    "There's no place like 127.0.0.1.",
+    "Careful! Traffic in Downtown is congested today."
+  ],
+  "engineer": [
+    "This intersection needs a working group.",
+    "Please take it to the mailing list.",
+    "It worked on my machine!",
+    "Rough consensus and running code!",
+    "We need more coffee before the Last Call.",
+    "Is that bumper Standards Track or Experimental?"
+  ],
+  "legacy": [
+    "I refuse to migrate to IPv6!",
+    "Back in my day 56K was fast enough for everybody.",
+    "Who needs QUIC when TCP Classic works fine?",
+    "In 1995 we didn't have all these fancy roundabouts.",
+    "Stop deprecating my favorite streets!"
+  ],
+  "driverHonk": [
+    "504 Gateway Timeout!",
+    "Move it! My TTL is expiring!",
+    "This intersection needs a working group!",
+    "Packet congestion ahead!",
+    "Hey! YOU MUST STOP blocking the lane!"
+  ],
+  "driverHijacked": [
+    "Hey! That car is Experimental!",
+    "401 Unauthorized!!",
+    "I'm reporting this to Network Enforcement!",
+    "Take it to the mailing list!!",
+    "My packets were in the trunk!"
+  ],
+  "dodge": [
+    "Whoa! Watch the sidewalk!",
+    "403 Forbidden zone!",
+    "Mind the pedestrians!",
+    "Packet dropped!",
+    "Whoa—SYN-ACK my heartbeat!"
+  ],
+  "dnsLookups": [
+    "DNS RESOLVE: home.rfc.city -> 127.0.0.1 (Localhost, NW)",
+    "DNS RESOLVE: cafe418.rfc.city -> Packet Park South (SE)",
+    "DNS RESOLVE: garage503.rfc.city -> Transport District (SW)",
+    "DNS RESOLVE: diner200.rfc.city -> Downtown East (NE)",
+    "DNS RESOLVE: store404.rfc.city -> NXDOMAIN (Check Downtown alleys!)"
+  ],
+  "cafe418": [
+    "418 I'm a teapot — We serve tea, NEVER coffee. (RFC 2324)",
+    "Fresh Earl Grey brewed to HTCPCP specification!",
+    "Asked for espresso? Error 418: Short and stout."
+  ]
+}

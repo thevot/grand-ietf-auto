@@ -1,0 +1,162 @@
+[
+  {
+    "number": 2119,
+    "title": "Key Words for Use in RFCs (MUST, SHOULD, MAY)",
+    "category": "BCP",
+    "year": 1997,
+    "shortSummary": "Defines the exact meaning of requirement words like MUST, SHOULD, and MAY in Internet specifications.",
+    "inGameConnection": "Every street sign, mission brief, and warning in RFC City speaks BCP 14.",
+    "technicalNote": "Best Current Practice 14 (with RFC 8174). MUST is an absolute requirement; SHOULD allows valid exceptions when implications are understood; MAY is truly optional.",
+    "url": "https://www.rfc-editor.org/rfc/rfc2119"
+  },
+  {
+    "number": 8174,
+    "title": "Ambiguity of Uppercase vs Lowercase in RFC 2119",
+    "category": "BCP",
+    "year": 2017,
+    "shortSummary": "Clarifies that words like MUST and MAY only carry strict BCP 14 legal weight when written in ALL CAPS.",
+    "inGameConnection": "Look closely at the ALL CAPS street markings like YOU MUST STOP across Downtown intersections.",
+    "technicalNote": "Updates RFC 2119 as part of BCP 14 so casual English uses of 'may' or 'should' in specs are not misread as formal protocol requirements.",
+    "url": "https://www.rfc-editor.org/rfc/rfc8174"
+  },
+  {
+    "number": 1122,
+    "title": "Requirements for Internet Hosts (127.0.0.1 Loopback)",
+    "category": "Internet Standard",
+    "year": 1989,
+    "shortSummary": "Defines core rules for networked computers, including the 127.0.0.0/8 loopback range that always points back to yourself.",
+    "inGameConnection": "Your home in Localhost is 127.0.0.1 — typing 127.0.0.1 or reconnecting always brings you right back home.",
+    "technicalNote": "Part of STD 3. Packets sent to 127.0.0.1 never leave the host's network stack; they loop right back internally.",
+    "url": "https://www.rfc-editor.org/rfc/rfc1122"
+  },
+  {
+    "number": 1034,
+    "title": "Domain Names — Concepts and Facilities (DNS)",
+    "category": "Internet Standard",
+    "year": 1987,
+    "shortSummary": "Explains the Domain Name System, the Internet's phonebook that translates human-friendly names into numerical IP addresses.",
+    "inGameConnection": "Query the glowing DNS Kiosk in DNS Square — or watch signs scramble during a DNS Failure event!",
+    "technicalNote": "Part of STD 13 (alongside RFC 1035). Uses hierarchical distributed zones, caching, and Time-To-Live (TTL) timers to scale globally.",
+    "url": "https://www.rfc-editor.org/rfc/rfc1034"
+  },
+  {
+    "number": 9110,
+    "title": "HTTP Semantics (200 OK, 301, 404, 503)",
+    "category": "Internet Standard",
+    "year": 2022,
+    "shortSummary": "Specifies how the Web's request-response protocol works, including famous status codes like 200 OK, 301 Moved, 404 Not Found, and 503 Unavailable.",
+    "inGameConnection": "Downtown's storefronts — 200 OK Diner, 301 Motel, 404 Store, and 503 Garage — are living HTTP status codes.",
+    "technicalNote": "STD 97. Consolidates version-independent HTTP semantics used across HTTP/1.1, HTTP/2, and HTTP/3.",
+    "url": "https://www.rfc-editor.org/rfc/rfc9110"
+  },
+  {
+    "number": 9293,
+    "title": "Transmission Control Protocol (TCP)",
+    "category": "Internet Standard",
+    "year": 2022,
+    "shortSummary": "Delivers data reliably and in exact order by acknowledging packets and retransmitting anything lost along the way.",
+    "inGameConnection": "TCP Classic is your steady, reliable, well-planted sedan parked right outside 127.0.0.1 Home.",
+    "technicalNote": "STD 7 (obsoleting RFC 793). Uses a 3-way handshake (SYN, SYN-ACK, ACK), sequence numbers, flow control, and congestion control.",
+    "url": "https://www.rfc-editor.org/rfc/rfc9293"
+  },
+  {
+    "number": 768,
+    "title": "User Datagram Protocol (UDP)",
+    "category": "Internet Standard",
+    "year": 1980,
+    "shortSummary": "Sends lightweight packets as fast as possible with zero handshakes and zero delivery guarantees — speed over ceremony.",
+    "inGameConnection": "UDP Buggy is featherweight, twitchy, and built for reckless powerslides with no acknowledgments.",
+    "technicalNote": "STD 6. Just an 8-byte header! Ideal for real-time audio, games, DNS queries, and as the foundation under QUIC.",
+    "url": "https://www.rfc-editor.org/rfc/rfc768"
+  },
+  {
+    "number": 9000,
+    "title": "QUIC: A UDP-Based Multiplexed and Secure Transport",
+    "category": "Internet Standard",
+    "year": 2021,
+    "shortSummary": "A modern, built-in-encrypted transport protocol engineered for blazing-fast connections and low latency.",
+    "inGameConnection": "QUIC GT is the fastest supercar in RFC City — zero-RTT launch straight out of Transport District.",
+    "technicalNote": "Integrates TLS 1.3 encryption directly into transport, eliminates head-of-line blocking across streams, and powers HTTP/3.",
+    "url": "https://www.rfc-editor.org/rfc/rfc9000"
+  },
+  {
+    "number": 8200,
+    "title": "Internet Protocol, Version 6 (IPv6)",
+    "category": "Internet Standard",
+    "year": 2017,
+    "shortSummary": "Upgrades Internet addresses from 32-bit IPv4 to colossal 128-bit addresses so the world never runs out of room.",
+    "inGameConnection": "Spot ::1 Flats in Localhost, listen to Legacy Citizens grumble, or type IPV6 in the cheat console!",
+    "technicalNote": "STD 86. Provides roughly 3.4 x 10^38 unique addresses, simplified headers, and ::1 as the IPv6 loopback address.",
+    "url": "https://www.rfc-editor.org/rfc/rfc8200"
+  },
+  {
+    "number": 7282,
+    "title": "On Consensus and Humming in the IETF",
+    "category": "Informational",
+    "year": 2014,
+    "shortSummary": "Explains 'rough consensus and running code': IETF decisions are not simple majority votes — valid technical objections must be addressed.",
+    "inGameConnection": "Visit IETF Centre in the southeast campus where engineers debate standards over endless cups of coffee.",
+    "technicalNote": "Documents why IETF working groups famously 'hum' in rooms to gauge rough consensus rather than counting raw votes.",
+    "url": "https://www.rfc-editor.org/rfc/rfc7282"
+  },
+  {
+    "number": 1149,
+    "title": "IP Datagrams on Avian Carriers",
+    "category": "April 1st Humor",
+    "year": 1990,
+    "shortSummary": "A real April Fools' RFC describing how to transmit Internet packets strapped to the legs of homing pigeons.",
+    "inGameConnection": "Spot the glowing Courier Pigeon fluttering around Packet Park — or trigger chaos with cheat RFC1149!",
+    "technicalNote": "Written by D. Waitzman in 1990 (Experimental). High latency, low throughput, intrinsic collision avoidance, and actually implemented in Bergen in 2001!",
+    "url": "https://www.rfc-editor.org/rfc/rfc1149"
+  },
+  {
+    "number": 2324,
+    "title": "Hyper Text Coffee Pot Control Protocol (418 I'm a teapot)",
+    "category": "April 1st Humor",
+    "year": 1998,
+    "shortSummary": "A classic April 1st RFC for controlling networked coffee pots that introduced the beloved HTTP 418 'I'm a teapot' status code.",
+    "inGameConnection": "Order a drink at 418 Café in Packet Park (they strictly serve tea!) or type 418 in the cheat console.",
+    "technicalNote": "Defines BREW and WHEN methods; any attempt to brew coffee with a teapot MUST return error 418 I'm a teapot.",
+    "url": "https://www.rfc-editor.org/rfc/rfc2324"
+  },
+  {
+    "number": 791,
+    "title": "Internet Protocol (IPv4, TTL & Fragmentation)",
+    "category": "Internet Standard",
+    "year": 1981,
+    "shortSummary": "Defines IPv4: how packets are addressed, routed hop by hop and split into fragments when a link cannot carry them whole.",
+    "inGameConnection": "The Traceroute and MTU Fragmentation drafts: a packet dies when its TTL clock runs out, and big payloads travel in pieces.",
+    "technicalNote": "STD 5 (together with RFC 792). Every router decrements the Time to Live field and the datagram is discarded at zero; the MTU of each link decides when a router must fragment it.",
+    "url": "https://www.rfc-editor.org/rfc/rfc791"
+  },
+  {
+    "number": 792,
+    "title": "Internet Control Message Protocol (ping)",
+    "category": "Internet Standard",
+    "year": 1981,
+    "shortSummary": "IP's error and diagnostics companion. Its Echo Request and Echo Reply messages are the ping you use to ask: are you there?",
+    "inGameConnection": "The Ping draft: fetch an echo from the far corner of the city and bring it back before the round-trip time runs out.",
+    "technicalNote": "STD 5. ICMP also carries Destination Unreachable and Time Exceeded, the messages that make traceroute work when a TTL reaches zero.",
+    "url": "https://www.rfc-editor.org/rfc/rfc792"
+  },
+  {
+    "number": 6585,
+    "title": "Additional HTTP Status Codes (429 Too Many Requests)",
+    "category": "Proposed Standard",
+    "year": 2012,
+    "shortSummary": "Adds status codes including 429 Too Many Requests, the polite way for a server to say you are sending requests too fast.",
+    "inGameConnection": "In the 429 draft the rate limiter wants you under the speed cap, or your payout shrinks.",
+    "technicalNote": "Standards Track. A 429 response may carry a Retry-After header that tells the client how long to wait. The same document defines 428, 431 and 511.",
+    "url": "https://www.rfc-editor.org/rfc/rfc6585"
+  },
+  {
+    "number": 7725,
+    "title": "An HTTP Status Code to Report Legal Obstacles (451)",
+    "category": "Proposed Standard",
+    "year": 2016,
+    "shortSummary": "Defines 451 Unavailable For Legal Reasons, used when a resource is blocked by a legal demand. The number is a nod to Fahrenheit 451.",
+    "inGameConnection": "In the 451 draft a Downtown crossing is closed for legal reasons: find another route or lose part of the pay.",
+    "technicalNote": "Standards Track. The response should explain the legal obstacle so that users can tell the block is not a technical failure.",
+    "url": "https://www.rfc-editor.org/rfc/rfc7725"
+  }
+]

@@ -1,0 +1,982 @@
+[
+  {
+    "id": "hello-world",
+    "code": "MISSION 001",
+    "category": "main",
+    "repeatable": false,
+    "title": "Hello, World!",
+    "concept": "Packets & Addressing",
+    "description": "Your very first delivery in RFC City. Carry a welcome packet from Localhost straight to 200 OK Diner in Downtown.",
+    "objectives": [
+      {
+        "id": "deliver-diner",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Deliver the welcome packet to 200 OK Diner",
+        "waypoint": {
+          "x": 2900,
+          "y": 640,
+          "radius": 80,
+          "label": "200 OK DINER"
+        }
+      },
+      {
+        "id": "keep-clean",
+        "level": "SHOULD",
+        "type": "avoid_damage",
+        "label": "Keep total vehicle damage under 35 HP",
+        "threshold": 35
+      },
+      {
+        "id": "scenic-dns",
+        "level": "MAY",
+        "type": "visit_district",
+        "label": "Pass through DNS Square on the way",
+        "target": "dns-square"
+      }
+    ],
+    "reward": 200,
+    "unlocksRfc": [
+      2119,
+      1122
+    ]
+  },
+  {
+    "id": "whats-the-address",
+    "code": "MISSION 002",
+    "category": "main",
+    "repeatable": false,
+    "title": "What's the Address?",
+    "concept": "DNS Name Resolution",
+    "description": "Someone ordered a delivery to store404.rfc.city, but nobody knows where it is. Look it up at the DNS Kiosk first!",
+    "objectives": [
+      {
+        "id": "query-dns",
+        "level": "MUST",
+        "type": "interact_spot",
+        "label": "Query the DNS Kiosk in DNS Square [E]",
+        "target": "dns_kiosk",
+        "waypoint": {
+          "x": 2010,
+          "y": 800,
+          "radius": 82,
+          "label": "DNS KIOSK"
+        }
+      },
+      {
+        "id": "find-404",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Deliver the package to 404 Store courtyard",
+        "waypoint": {
+          "x": 3190,
+          "y": 715,
+          "radius": 84,
+          "label": "404 STORE"
+        }
+      },
+      {
+        "id": "no-wanted",
+        "level": "SHOULD",
+        "type": "avoid_wanted",
+        "label": "Avoid drawing Network Enforcement attention"
+      },
+      {
+        "id": "retro-phone",
+        "level": "MAY",
+        "type": "interact_spot",
+        "label": "Pick up a retro 56K Phone Booth [E]",
+        "target": "phone_booth"
+      }
+    ],
+    "reward": 250,
+    "unlocksRfc": [
+      1034
+    ]
+  },
+  {
+    "id": "404-not-found",
+    "code": "MISSION 003",
+    "category": "main",
+    "repeatable": false,
+    "title": "404 Not Found",
+    "concept": "HTTP Status Codes",
+    "description": "Follow a chain of hilarious HTTP redirects: check 301 Motel, swing by 503 Garage, and finish at 418 Café.",
+    "objectives": [
+      {
+        "id": "check-301",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Check 301 Motel (Moved Permanently)",
+        "waypoint": {
+          "x": 1730,
+          "y": 620,
+          "radius": 84,
+          "label": "301 MOTEL"
+        }
+      },
+      {
+        "id": "deliver-418",
+        "level": "MUST",
+        "type": "interact_spot",
+        "label": "Deliver redirected parcel to 418 Café [E]",
+        "target": "cafe_418",
+        "waypoint": {
+          "x": 2330,
+          "y": 2210,
+          "radius": 84,
+          "label": "418 CAFÉ"
+        }
+      },
+      {
+        "id": "no-damage-404",
+        "level": "SHOULD",
+        "type": "avoid_damage",
+        "label": "Avoid heavy crashes (under 40 HP damage)",
+        "threshold": 40
+      },
+      {
+        "id": "visit-park",
+        "level": "MAY",
+        "type": "visit_district",
+        "label": "Take the scenic route through Packet Park",
+        "target": "packet-park"
+      }
+    ],
+    "reward": 300,
+    "unlocksRfc": [
+      9110,
+      2324
+    ]
+  },
+  {
+    "id": "fast-or-reliable",
+    "code": "MISSION 004",
+    "category": "main",
+    "repeatable": false,
+    "title": "Fast or Reliable?",
+    "concept": "TCP vs UDP Transport",
+    "description": "Port 80 Docks needs a live stream payload ASAP. Pick TCP Classic for safety or UDP Buggy for pure chaotic speed!",
+    "objectives": [
+      {
+        "id": "pick-transport",
+        "level": "MUST",
+        "type": "use_vehicle",
+        "label": "Drive either TCP Classic or UDP Buggy",
+        "target": "tcp-classic|udp-buggy"
+      },
+      {
+        "id": "reach-port80",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Deliver the stream to Port 80 Pier",
+        "waypoint": {
+          "x": 4420,
+          "y": 580,
+          "radius": 90,
+          "label": "PORT 80 PIER"
+        }
+      },
+      {
+        "id": "hit-speed",
+        "level": "SHOULD",
+        "type": "reach_speed",
+        "label": "Reach at least 115 km/h during the run",
+        "threshold": 115
+      },
+      {
+        "id": "style-drift",
+        "level": "MAY",
+        "type": "complete_drift",
+        "label": "Pull off a clean handbrake drift along the way"
+      }
+    ],
+    "reward": 350,
+    "unlocksRfc": [
+      9293,
+      768
+    ]
+  },
+  {
+    "id": "traffic-jam",
+    "code": "MISSION 005",
+    "category": "main",
+    "repeatable": false,
+    "title": "Traffic Jam",
+    "concept": "Routing & Congestion",
+    "description": "Downtown is congested! Reroute freight through the RFC Tunnel and deliver it to BGP Container Yard.",
+    "objectives": [
+      {
+        "id": "pass-tunnel",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Route through RFC Tunnel in Transport District",
+        "waypoint": {
+          "x": 850,
+          "y": 1950,
+          "radius": 90,
+          "label": "RFC TUNNEL"
+        }
+      },
+      {
+        "id": "deliver-bgp",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Deliver freight to BGP Exchange yard",
+        "waypoint": {
+          "x": 760,
+          "y": 3020,
+          "radius": 92,
+          "label": "BGP EXCHANGE"
+        }
+      },
+      {
+        "id": "clean-route",
+        "level": "SHOULD",
+        "type": "avoid_wanted",
+        "label": "Avoid triggering Network Enforcement"
+      },
+      {
+        "id": "ramp-stunt",
+        "level": "MAY",
+        "type": "stunt_jump",
+        "label": "Launch off any stunt ramp during the run"
+      }
+    ],
+    "reward": 400,
+    "unlocksRfc": [
+      9000,
+      8200
+    ]
+  },
+  {
+    "id": "rough-consensus",
+    "code": "MISSION 006",
+    "category": "main",
+    "repeatable": false,
+    "title": "Rough Consensus",
+    "concept": "Interoperability & RFC 7282",
+    "description": "Three hubs use incompatible delivery rules. Align DNS Square, 418 Café, and IETF Centre to ship working running code!",
+    "objectives": [
+      {
+        "id": "align-dns",
+        "level": "MUST",
+        "type": "interact_spot",
+        "label": "Confirm naming format at DNS Kiosk [E]",
+        "target": "dns_kiosk",
+        "waypoint": {
+          "x": 2010,
+          "y": 800,
+          "radius": 84,
+          "label": "DNS KIOSK"
+        }
+      },
+      {
+        "id": "align-cafe",
+        "level": "MUST",
+        "type": "interact_spot",
+        "label": "Resolve beverage objection at 418 Café [E]",
+        "target": "cafe_418",
+        "waypoint": {
+          "x": 2330,
+          "y": 2210,
+          "radius": 84,
+          "label": "418 CAFÉ"
+        }
+      },
+      {
+        "id": "align-ietf",
+        "level": "MUST",
+        "type": "interact_spot",
+        "label": "Verify running code at IETF Centre Coffee Hub [E]",
+        "target": "coffee_machine",
+        "waypoint": {
+          "x": 3190,
+          "y": 1800,
+          "radius": 84,
+          "label": "IETF CENTRE"
+        }
+      },
+      {
+        "id": "keep-chassis-rc",
+        "level": "SHOULD",
+        "type": "avoid_damage",
+        "label": "Keep chassis damage under 50 HP",
+        "threshold": 50
+      },
+      {
+        "id": "beach-celebration",
+        "level": "MAY",
+        "type": "visit_district",
+        "label": "Cruise through SYN-ACK Beach on the way",
+        "target": "syn-ack-beach"
+      }
+    ],
+    "reward": 600,
+    "unlocksRfc": [
+      7282,
+      8174
+    ]
+  },
+  {
+    "id": "request-for-coffee",
+    "code": "SIDE JOB 01",
+    "category": "side",
+    "repeatable": true,
+    "title": "Request for Coffee",
+    "concept": "IETF Hackathon Fuel",
+    "description": "Exhausted engineers at TTL Delivery urgently need fresh espresso from the IETF Campus machine before Last Call!",
+    "objectives": [
+      {
+        "id": "grab-coffee",
+        "level": "MUST",
+        "type": "interact_spot",
+        "label": "Brew fresh coffee at IETF Centre [E]",
+        "target": "coffee_machine",
+        "waypoint": {
+          "x": 3190,
+          "y": 1800,
+          "radius": 84,
+          "label": "IETF COFFEE"
+        }
+      },
+      {
+        "id": "deliver-ttl",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Deliver hot coffee to TTL Delivery",
+        "waypoint": {
+          "x": 1120,
+          "y": 1730,
+          "radius": 88,
+          "label": "TTL DELIVERY"
+        }
+      },
+      {
+        "id": "dont-spill",
+        "level": "SHOULD",
+        "type": "avoid_damage",
+        "label": "Don't spill it! Keep damage under 25 HP",
+        "threshold": 25
+      },
+      {
+        "id": "use-quic",
+        "level": "MAY",
+        "type": "use_vehicle",
+        "label": "Deliver in a QUIC GT for 0-RTT caffeine",
+        "target": "quic-gt"
+      }
+    ],
+    "reward": 220,
+    "unlocksRfc": [
+      7282
+    ]
+  },
+  {
+    "id": "bird-mode",
+    "code": "SIDE JOB 02",
+    "category": "side",
+    "repeatable": true,
+    "title": "Bird Mode",
+    "concept": "RFC 1149 Avian Carriers",
+    "description": "Retrieve a high-latency avian datagram from Packet Park's courier pigeon and relay it to SYN-ACK Beach Pier!",
+    "objectives": [
+      {
+        "id": "spot-pigeon",
+        "level": "MUST",
+        "type": "spot_courier_pigeon",
+        "label": "Spot the Courier Pigeon in Packet Park",
+        "waypoint": {
+          "x": 1745,
+          "y": 1930,
+          "radius": 110,
+          "label": "PACKET PARK PIGEON"
+        }
+      },
+      {
+        "id": "deliver-pier",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Relay datagram to SYN-ACK Beach Pier",
+        "waypoint": {
+          "x": 3195,
+          "y": 3250,
+          "radius": 92,
+          "label": "PING PIER"
+        }
+      },
+      {
+        "id": "stay-compliant-bird",
+        "level": "SHOULD",
+        "type": "avoid_wanted",
+        "label": "Keep Network Enforcement off your tail"
+      },
+      {
+        "id": "chat-local",
+        "level": "MAY",
+        "type": "talk_npc",
+        "label": "Chat with any local citizen or engineer [E]"
+      }
+    ],
+    "reward": 280,
+    "unlocksRfc": [
+      1149
+    ]
+  },
+  {
+    "id": "three-way-handshake",
+    "code": "MISSION 007",
+    "category": "main",
+    "repeatable": false,
+    "title": "Three-Way Handshake",
+    "concept": "TCP Connection Setup",
+    "description": "Before TCP sends a single byte, both sides must agree to talk. Visit the client, the server and the client again in exactly that order: SYN, SYN-ACK, ACK.",
+    "objectives": [
+      {
+        "id": "syn",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "SYN: knock on the server's door from the client at DNS Square west",
+        "waypoint": {
+          "x": 1420,
+          "y": 1000,
+          "radius": 88,
+          "label": "CLIENT · SYN"
+        }
+      },
+      {
+        "id": "syn-ack",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "SYN-ACK: the server answers on Port 80 Boulevard",
+        "waypoint": {
+          "x": 3780,
+          "y": 1000,
+          "radius": 88,
+          "label": "SERVER · SYN-ACK"
+        }
+      },
+      {
+        "id": "ack",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "ACK: confirm back at the client. Connection ESTABLISHED",
+        "waypoint": {
+          "x": 1420,
+          "y": 1000,
+          "radius": 88,
+          "label": "CLIENT · ACK"
+        }
+      },
+      {
+        "id": "fast-handshake",
+        "level": "SHOULD",
+        "type": "time_limit",
+        "label": "Finish within 55s before the connection times out",
+        "threshold": 55
+      },
+      {
+        "id": "scenic-downtown",
+        "level": "MAY",
+        "type": "visit_district",
+        "label": "Cross Downtown Core on the way",
+        "target": "downtown"
+      }
+    ],
+    "reward": 450,
+    "unlocksRfc": [
+      9293
+    ]
+  },
+  {
+    "id": "traceroute",
+    "code": "MISSION 008",
+    "category": "main",
+    "repeatable": false,
+    "title": "Traceroute",
+    "concept": "IP Hops & Time To Live",
+    "description": "Every router a packet crosses lowers its TTL by one. Visit all five hops in order before the clock runs out, or the packet is dropped for good.",
+    "objectives": [
+      {
+        "id": "hop-1",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Hop 1: first router (4 ms)",
+        "waypoint": {
+          "x": 1420,
+          "y": 1340,
+          "radius": 88,
+          "label": "HOP 1 · 4 ms"
+        }
+      },
+      {
+        "id": "hop-2",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Hop 2: backbone router (11 ms)",
+        "waypoint": {
+          "x": 2600,
+          "y": 1340,
+          "radius": 88,
+          "label": "HOP 2 · 11 ms"
+        }
+      },
+      {
+        "id": "hop-3",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Hop 3: transit router (26 ms)",
+        "waypoint": {
+          "x": 2600,
+          "y": 2560,
+          "radius": 88,
+          "label": "HOP 3 · 26 ms"
+        }
+      },
+      {
+        "id": "hop-4",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Hop 4: peering router (48 ms)",
+        "waypoint": {
+          "x": 3780,
+          "y": 2560,
+          "radius": 88,
+          "label": "HOP 4 · 48 ms"
+        }
+      },
+      {
+        "id": "hop-5",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Destination reached (63 ms)",
+        "waypoint": {
+          "x": 3780,
+          "y": 1340,
+          "radius": 88,
+          "label": "DESTINATION · 63 ms"
+        }
+      },
+      {
+        "id": "ttl",
+        "level": "MUST",
+        "type": "time_limit",
+        "label": "Beat the TTL: the packet dies after 45s",
+        "threshold": 45
+      },
+      {
+        "id": "clean-trace",
+        "level": "SHOULD",
+        "type": "avoid_wanted",
+        "label": "Keep Network Enforcement out of your trace"
+      },
+      {
+        "id": "drift-trace",
+        "level": "MAY",
+        "type": "complete_drift",
+        "label": "Skid through a hop with a clean handbrake drift"
+      }
+    ],
+    "reward": 520,
+    "unlocksRfc": [
+      791
+    ]
+  },
+  {
+    "id": "ping",
+    "code": "MISSION 009",
+    "category": "main",
+    "repeatable": false,
+    "title": "Ping",
+    "concept": "ICMP Echo Request & Reply",
+    "description": "Ping the far corner of the city and bring the echo reply back to exactly where you started. The faster your round trip, the lower your RTT.",
+    "objectives": [
+      {
+        "id": "echo-request",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "ECHO REQUEST: reach the far router in the north-east",
+        "waypoint": {
+          "x": 3780,
+          "y": 280,
+          "radius": 90,
+          "label": "ECHO TARGET"
+        }
+      },
+      {
+        "id": "echo-reply",
+        "level": "MUST",
+        "type": "return_to_start",
+        "label": "ECHO REPLY: come back to where you started"
+      },
+      {
+        "id": "low-rtt",
+        "level": "SHOULD",
+        "type": "time_limit",
+        "label": "Keep the round trip under 50s (low RTT)",
+        "threshold": 50
+      },
+      {
+        "id": "quic-ping",
+        "level": "MAY",
+        "type": "use_vehicle",
+        "label": "Ping with a QUIC GT for 0-RTT bragging rights",
+        "target": "quic-gt"
+      }
+    ],
+    "reward": 400,
+    "unlocksRfc": [
+      792
+    ]
+  },
+  {
+    "id": "mtu-fragmentation",
+    "code": "MISSION 010",
+    "category": "main",
+    "repeatable": false,
+    "title": "MTU Fragmentation",
+    "concept": "IP Fragmentation & Reassembly",
+    "description": "The payload is too big for one trip. Split it into three fragments, carry them one at a time from the dock to the reassembly yard and put the packet back together.",
+    "objectives": [
+      {
+        "id": "load-1",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Fragment 1/3: load at the BGP dock",
+        "waypoint": {
+          "x": 280,
+          "y": 1340,
+          "radius": 85,
+          "label": "FRAGMENT 1/3 · LOAD"
+        }
+      },
+      {
+        "id": "unload-1",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Fragment 1/3: unload at the reassembly yard",
+        "waypoint": {
+          "x": 1420,
+          "y": 2560,
+          "radius": 85,
+          "label": "FRAGMENT 1/3 · UNLOAD"
+        }
+      },
+      {
+        "id": "load-2",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Fragment 2/3: back to the dock",
+        "waypoint": {
+          "x": 280,
+          "y": 1340,
+          "radius": 85,
+          "label": "FRAGMENT 2/3 · LOAD"
+        }
+      },
+      {
+        "id": "unload-2",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Fragment 2/3: unload at the yard",
+        "waypoint": {
+          "x": 1420,
+          "y": 2560,
+          "radius": 85,
+          "label": "FRAGMENT 2/3 · UNLOAD"
+        }
+      },
+      {
+        "id": "load-3",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Fragment 3/3: last load at the dock",
+        "waypoint": {
+          "x": 280,
+          "y": 1340,
+          "radius": 85,
+          "label": "FRAGMENT 3/3 · LOAD"
+        }
+      },
+      {
+        "id": "unload-3",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Fragment 3/3: unload and REASSEMBLE",
+        "waypoint": {
+          "x": 1420,
+          "y": 2560,
+          "radius": 85,
+          "label": "REASSEMBLE · DONE"
+        }
+      },
+      {
+        "id": "fragile",
+        "level": "SHOULD",
+        "type": "avoid_damage",
+        "label": "Fragile fragments: keep damage under 30 HP",
+        "threshold": 30
+      },
+      {
+        "id": "van-haul",
+        "level": "MAY",
+        "type": "use_vehicle",
+        "label": "Haul it in the Packet Van (RFC 791 heavy payload)",
+        "target": "packet-van"
+      }
+    ],
+    "reward": 480,
+    "unlocksRfc": [
+      791
+    ]
+  },
+  {
+    "id": "too-many-requests",
+    "code": "MISSION 011",
+    "category": "main",
+    "repeatable": false,
+    "title": "429 Too Many Requests",
+    "concept": "HTTP Rate Limiting",
+    "description": "Four requests around DNS Square, one per corner. The server rate-limits anyone who goes too fast, so stay under the cap while you keep the requests flowing.",
+    "objectives": [
+      {
+        "id": "req-1",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Request 1: north-west corner",
+        "waypoint": {
+          "x": 1420,
+          "y": 280,
+          "radius": 88,
+          "label": "REQUEST 1"
+        }
+      },
+      {
+        "id": "req-2",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Request 2: north-east corner",
+        "waypoint": {
+          "x": 2600,
+          "y": 280,
+          "radius": 88,
+          "label": "REQUEST 2"
+        }
+      },
+      {
+        "id": "req-3",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Request 3: south-east corner",
+        "waypoint": {
+          "x": 2600,
+          "y": 1340,
+          "radius": 88,
+          "label": "REQUEST 3"
+        }
+      },
+      {
+        "id": "req-4",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Request 4: south-west corner",
+        "waypoint": {
+          "x": 1420,
+          "y": 1340,
+          "radius": 88,
+          "label": "REQUEST 4"
+        }
+      },
+      {
+        "id": "rate-cap",
+        "level": "SHOULD",
+        "type": "speed_cap",
+        "label": "Stay under 100 km/h or the rate limiter complains",
+        "threshold": 100
+      },
+      {
+        "id": "dns-visit",
+        "level": "MAY",
+        "type": "visit_district",
+        "label": "Pass through DNS Square",
+        "target": "dns-square"
+      }
+    ],
+    "reward": 380,
+    "unlocksRfc": [
+      6585
+    ]
+  },
+  {
+    "id": "unavailable-legal",
+    "code": "MISSION 012",
+    "category": "main",
+    "repeatable": false,
+    "title": "451 Unavailable For Legal Reasons",
+    "concept": "HTTP 451 Legal Blocks",
+    "description": "The Downtown crossing is blocked for legal reasons. Deliver to the Legal Department at Port 80 Boulevard without entering the blocked area. Your GPS knows the detour.",
+    "objectives": [
+      {
+        "id": "legal-dept",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Deliver the request to the Legal Department",
+        "waypoint": {
+          "x": 3780,
+          "y": 1340,
+          "radius": 90,
+          "label": "LEGAL DEPARTMENT"
+        }
+      },
+      {
+        "id": "stay-out",
+        "level": "SHOULD",
+        "type": "avoid_zone",
+        "label": "Do not enter the 451 block at the Downtown crossing",
+        "zone": {
+          "x": 2450,
+          "y": 1190,
+          "w": 300,
+          "h": 300
+        }
+      },
+      {
+        "id": "ask-local",
+        "level": "MAY",
+        "type": "talk_npc",
+        "label": "Ask a local about the closure [E]"
+      }
+    ],
+    "reward": 360,
+    "unlocksRfc": [
+      7725
+    ]
+  },
+  {
+    "id": "slow-loris",
+    "code": "MISSION 013",
+    "category": "main",
+    "repeatable": false,
+    "title": "Slow Loris",
+    "concept": "Slow HTTP Attack Parody",
+    "description": "A slow-loris keeps connections open by never finishing the request. Carry three slow parts across town and never go faster than 30 km/h, or the connection resets.",
+    "objectives": [
+      {
+        "id": "loris-header",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Part 1: deliver the slow HEADER",
+        "waypoint": {
+          "x": 1420,
+          "y": 1340,
+          "radius": 88,
+          "label": "SLOW HEADER"
+        }
+      },
+      {
+        "id": "loris-body",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Part 2: deliver the slow BODY",
+        "waypoint": {
+          "x": 2600,
+          "y": 1340,
+          "radius": 88,
+          "label": "SLOW BODY"
+        }
+      },
+      {
+        "id": "loris-target",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Part 3: reach the target server",
+        "waypoint": {
+          "x": 2600,
+          "y": 2560,
+          "radius": 88,
+          "label": "TARGET SERVER"
+        }
+      },
+      {
+        "id": "loris-cap",
+        "level": "MUST",
+        "type": "speed_cap",
+        "label": "Never exceed 30 km/h (connection resets if you do)",
+        "threshold": 30
+      },
+      {
+        "id": "loris-time",
+        "level": "SHOULD",
+        "type": "time_limit",
+        "label": "Do not stall forever: finish within 110s",
+        "threshold": 110
+      },
+      {
+        "id": "loris-park",
+        "level": "MAY",
+        "type": "visit_district",
+        "label": "Take the scenic route through Packet Park",
+        "target": "packet-park"
+      }
+    ],
+    "reward": 420,
+    "unlocksRfc": [
+      9110
+    ]
+  },
+  {
+    "id": "hum-of-consensus",
+    "code": "MISSION 014",
+    "category": "main",
+    "repeatable": false,
+    "title": "Hum of Consensus",
+    "concept": "IETF Rough Consensus",
+    "description": "The IETF does not vote, it hums. Reach the IETF campus, park inside the ring and hold your horn for five seconds so the working group can judge rough consensus.",
+    "objectives": [
+      {
+        "id": "campus-gate",
+        "level": "MUST",
+        "type": "deliver_waypoint",
+        "label": "Arrive at the IETF campus gate",
+        "waypoint": {
+          "x": 2600,
+          "y": 1950,
+          "radius": 95,
+          "label": "IETF CAMPUS GATE"
+        }
+      },
+      {
+        "id": "hum",
+        "level": "MUST",
+        "type": "hum_at_waypoint",
+        "label": "Hold the horn [CTRL or H] inside the ring for 5 seconds",
+        "threshold": 5,
+        "waypoint": {
+          "x": 3190,
+          "y": 1800,
+          "radius": 110,
+          "label": "IETF CENTRE · HUM"
+        }
+      },
+      {
+        "id": "hum-clean",
+        "level": "SHOULD",
+        "type": "avoid_damage",
+        "label": "Arrive in one piece: keep damage under 40 HP",
+        "threshold": 40
+      },
+      {
+        "id": "hum-coffee",
+        "level": "MAY",
+        "type": "interact_spot",
+        "label": "Grab a coffee from the IETF machine [E]",
+        "target": "coffee_machine"
+      }
+    ],
+    "reward": 800,
+    "unlocksRfc": [
+      7282,
+      8174
+    ]
+  }
+]

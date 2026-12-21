@@ -1,0 +1,53 @@
+{
+  "name": "grand-ietf-auto",
+  "version": "0.1.0",
+  "private": false,
+  "description": "GRAND IETF AUTO: RFC City — Open world. Open standards.",
+  "license": "MIT",
+  "author": {
+    "name": "thevot",
+    "url": "https://github.com/thevot"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thevot/grand-ietf-auto.git"
+  },
+  "homepage": "https://github.com/thevot/grand-ietf-auto#readme",
+  "bugs": {
+    "url": "https://github.com/thevot/grand-ietf-auto/issues"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/thevot"
+  },
+  "keywords": [
+    "game",
+    "phaser",
+    "typescript",
+    "ietf",
+    "rfc",
+    "open-source",
+    "parody",
+    "arcade",
+    "sandbox"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "phaser": "^3.88.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.11",
+    "vitest": "^3.0.4"
+  }
+}

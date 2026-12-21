@@ -1,0 +1,104 @@
+[
+  {
+    "id": "home-127",
+    "title": "There's No Place Like 127.0.0.1",
+    "description": "Visit or reconnect to 127.0.0.1 Home in Localhost.",
+    "icon": "🏠"
+  },
+  {
+    "id": "grand-theft-auto",
+    "title": "Grand Theft Auto",
+    "description": "Borrow your very first car straight out of live traffic.",
+    "icon": "🚗"
+  },
+  {
+    "id": "packet-lost",
+    "title": "Packet Lost",
+    "description": "Smash open a cardboard packet crate or trash can.",
+    "icon": "📦"
+  },
+  {
+    "id": "routing-loop",
+    "title": "Routing Loop",
+    "description": "Circle an entire city block to trigger a Routing Loop bonus.",
+    "icon": "🔁"
+  },
+  {
+    "id": "status-200-ok",
+    "title": "200 OK",
+    "description": "Repair a completely wrecked (0%) vehicle back to full health.",
+    "icon": "🔧"
+  },
+  {
+    "id": "non-compliant",
+    "title": "Non-Compliant",
+    "description": "Reach the maximum 5-star Critical Error Wanted level.",
+    "icon": "🚨"
+  },
+  {
+    "id": "connection-restored",
+    "title": "Connection Restored",
+    "description": "Successfully evade Network Enforcement and clear your stars.",
+    "icon": "📡"
+  },
+  {
+    "id": "request-for-coffee",
+    "title": "Request for Coffee",
+    "description": "Use the IETF Centre coffee machine or visit 418 Café.",
+    "icon": "☕"
+  },
+  {
+    "id": "running-code",
+    "title": "Running Code",
+    "description": "Hit 160 km/h or faster on the streets of RFC City.",
+    "icon": "⚡"
+  },
+  {
+    "id": "rfc-archaeologist",
+    "title": "RFC Archaeologist",
+    "description": "Discover every RFC in the RFC Dex.",
+    "icon": "📘"
+  },
+  {
+    "id": "works-on-my-machine",
+    "title": "It Works on My Machine",
+    "description": "Execute your first command in the Cheat Console.",
+    "icon": "💻"
+  },
+  {
+    "id": "avian-carrier",
+    "title": "Avian Carrier",
+    "description": "Spot the mysterious RFC 1149 Courier Pigeon in Packet Park.",
+    "icon": "🐦"
+  },
+  {
+    "id": "touch-grass",
+    "title": "Touch Grass",
+    "description": "Take a peaceful stroll into Packet Park on foot.",
+    "icon": "🌿"
+  },
+  {
+    "id": "stunt-packet",
+    "title": "Zero-RTT Launch",
+    "description": "Land a stunt jump of at least 8 meters off a ramp.",
+    "icon": "🚀"
+  },
+  {
+    "id": "dial-up-nostalgia",
+    "title": "56K Handshake",
+    "description": "Pick up a retro phone booth to hear the song of our ancestors.",
+    "icon": "☎️"
+  },
+  {
+    "id": "rough-consensus",
+    "title": "Rough Consensus",
+    "description": "Complete the main story finale and unite RFC City's standards.",
+    "icon": "🤝"
+  },
+  {
+    "id": "may-means-may",
+    "title": "MAY Means MAY",
+    "description": "Complete any mission while fulfilling its optional MAY objective.",
+    "icon": "✨"
+  }
+]
