@@ -548,6 +548,20 @@ export class HudOverlay {
         return;
       }
 
+      if (this.activeModal === 'menu' && !inInput && (e.key === 'Enter' || e.key === ' ')) {
+        const active = document.activeElement;
+        const onInteractive =
+          active instanceof HTMLAnchorElement ||
+          (active instanceof HTMLButtonElement && !active.classList.contains('hud-menu-cta'));
+        if (!onInteractive) {
+          e.preventDefault();
+          deps.audio.unlock();
+          this.returnToMenuOnClose = false;
+          this.setActiveModal('none');
+          return;
+        }
+      }
+
       if (e.key === '`' || e.key === '~') {
         e.preventDefault();
         this.toggleModal('console');

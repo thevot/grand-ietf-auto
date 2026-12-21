@@ -1095,6 +1095,23 @@ body,
   margin-top: 6px;
 }
 
+.hud-menu-about a,
+.hud-menu-footer a {
+  color: #38bdf8;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.hud-menu-about a:hover,
+.hud-menu-about a:focus-visible,
+.hud-menu-footer a:hover,
+.hud-menu-footer a:focus-visible {
+  color: #7dd3fc;
+  border-bottom-color: #7dd3fc;
+  outline: none;
+}
+
 .hud-menu-footer {
   margin-top: 10px;
   padding-top: 10px;
