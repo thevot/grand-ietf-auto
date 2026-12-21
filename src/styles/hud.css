@@ -1393,82 +1393,138 @@ body,
 
 @media (max-width: 900px), (max-height: 520px) {
   .hud-row {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 6px;
     align-items: flex-start;
   }
 
   .hud-top-left {
-    gap: 5px;
-    max-width: 100%;
+    gap: 4px;
+    max-width: 58%;
     min-width: 0;
   }
 
   .hud-top-right {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
     gap: 4px;
-    max-width: 100%;
+    max-width: 48%;
     min-width: 0;
     flex: 1 1 auto;
   }
 
-  /* Take top-center toast stack out of row-1 flow so it never overlaps stats */
+  /* Take top-center toast stack out of row-1 flow; show only the latest toast */
   .hud-top-center {
     position: fixed;
-    top: auto;
-    bottom: 268px;
+    top: max(50px, env(safe-area-inset-top));
+    bottom: auto;
     left: 50%;
     transform: translateX(-50%);
     width: auto;
-    max-width: 86vw;
+    max-width: 82vw;
     pointer-events: none;
     z-index: 25;
   }
 
-  /* Quick action bar wraps cleanly instead of overflowing off the right edge */
+  .hud-toast-stack .hud-toast:not(:last-child) {
+    display: none;
+  }
+
+  /* Keep ONLY MAP [M] and MENU [ESC] in the top bar on mobile */
   .hud-controls-panel {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 4px;
     max-width: 100%;
     min-width: 0;
+    order: 2;
+  }
+
+  .hud-controls-panel .hud-btn:not(:nth-child(3)):not(:last-child) {
+    display: none;
+  }
+
+  .hud-economy-wanted {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    order: 1;
+  }
+
+  .hud-wanted-label,
+  .hud-rank,
+  .hud-subtitle,
+  .hud-veh-stats,
+  .hud-radio-bar,
+  .hud-keys,
+  .hud-records,
+  .hud-fps {
+    display: none !important;
+  }
+
+  .hud-money {
+    font-size: 12px;
+  }
+
+  .hud-wanted-stars {
+    font-size: 11px;
+    letter-spacing: 0;
   }
 
   .hud-card {
-    padding: 5px 9px;
+    padding: 4px 8px;
     max-width: 100%;
+    background: rgba(14, 20, 27, 0.68);
   }
 
-  /* Active mission card stays readable instead of shrinking to 34vw */
+  /* Collapse active mission card to a compact 1-line pill on mobile */
   .hud-draft-card {
-    width: min(260px, 92vw);
-    font-size: 11px;
+    width: auto;
+    max-width: 58vw;
+    padding: 3px 8px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
   }
 
+  .hud-draft-objs,
+  .hud-draft-hum,
+  .hud-draft-abandon,
   .hud-draft-title {
-    font-size: 12px;
-    margin: 2px 0 4px;
+    display: none;
   }
 
-  .hud-draft-obj {
+  .hud-draft-code {
     font-size: 10px;
+    white-space: nowrap;
   }
 
-  /* Compact minimap keeping aspect ratio, lifted above touch buttons */
+  .hud-draft-dist {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  /* Hide minimap in portrait mobile (accessible in 1 tap via MAP button) */
   .hud-bottom-right {
     gap: 4px;
     margin-bottom: 126px;
   }
 
   .hud-minimap {
-    width: 108px;
-    height: 82px;
+    width: 96px;
+    height: 72px;
   }
 
   .hud-gps-bar {
-    max-width: 108px;
+    max-width: 96px;
     font-size: 9px;
     padding: 2px 4px;
   }
@@ -1746,15 +1802,23 @@ body,
   }
 }
 
+@media (max-width: 900px) and (orientation: portrait) {
+  .hud-minimap-card {
+    display: none;
+  }
+}
+
 @media (pointer: coarse) {
   .hud-btn {
-    min-height: 36px;
+    min-height: 34px;
   }
 
+  .hud-prompt,
+  .hud-radio-bar,
   .hud-keys,
   .hud-records,
   .hud-fps {
-    display: none;
+    display: none !important;
   }
 }
 
