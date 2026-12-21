@@ -1383,7 +1383,7 @@ body,
   margin-top: 16px;
 }
 
-/* Mobile & Tablet Responsive Layout (Phase 1) */
+/* Mobile & Tablet Responsive Layout */
 .hud-modal-box {
   max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
@@ -1395,17 +1395,57 @@ body,
   .hud-row {
     flex-wrap: wrap;
     gap: 6px;
+    align-items: flex-start;
   }
 
-  .hud-card {
-    padding: 6px 10px;
+  .hud-top-left {
+    gap: 5px;
     max-width: 100%;
   }
 
-  .hud-minimap-wrap,
+  /* Quick action bar wraps instead of overflowing off the right edge */
+  .hud-controls-panel {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    max-width: 100%;
+  }
+
+  .hud-card {
+    padding: 5px 9px;
+    max-width: 100%;
+  }
+
+  /* Active mission card stays readable instead of shrinking to 34vw */
+  .hud-draft-card {
+    width: min(260px, 92vw);
+    font-size: 11px;
+  }
+
+  .hud-draft-title {
+    font-size: 12px;
+    margin: 2px 0 4px;
+  }
+
+  .hud-draft-obj {
+    font-size: 10px;
+  }
+
+  /* Compact minimap keeping aspect ratio, lifted above touch buttons */
+  .hud-bottom-right {
+    gap: 4px;
+    margin-bottom: 126px;
+  }
+
   .hud-minimap {
-    max-width: 120px;
-    max-height: 92px;
+    width: 108px;
+    height: 82px;
+  }
+
+  .hud-gps-bar {
+    max-width: 108px;
+    font-size: 9px;
+    padding: 2px 4px;
   }
 
   .hud-title {
@@ -1417,27 +1457,46 @@ body,
   }
 
   .hud-btn {
-    min-height: 36px;
-    padding: 6px 10px;
-    font-size: 11px;
+    min-height: 32px;
+    height: auto;
+    padding: 5px 8px;
+    font-size: 10px;
   }
 
+  /* Hide desktop-only panels on mobile */
+  .hud-keys,
+  .hud-records,
+  .hud-fps {
+    display: none;
+  }
+
+  /* Safe-area padding around every modal overlay */
+  .hud-map-modal,
+  .hud-modal {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  /* Main Menu / Pause overlay */
   .hud-menu-card {
-    padding: 18px 20px;
-    max-width: min(94vw, 560px);
-    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 16px 18px;
+    width: min(94vw, 560px);
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
   }
 
   .hud-menu-title {
-    font-size: clamp(24px, 6vw, 40px);
+    font-size: clamp(22px, 6vw, 38px);
   }
 
   .hud-menu-cta {
     min-height: 44px;
-    padding: 10px 22px;
+    padding: 10px 20px;
     font-size: 13px;
   }
 
@@ -1447,103 +1506,195 @@ body,
     gap: 6px;
   }
 
-  .hud-modal-box {
-    width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  /* All modal boxes (Mission Board, RFC Dex, Shop, Settings, Console, Map) */
+  .hud-map-box,
+  .hud-modal-box,
+  .hud-console-box {
+    width: 100%;
     max-width: 720px;
-    padding: 14px;
-    font-size: 13px;
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 12px;
+    font-size: 12px;
     line-height: 1.45;
+    gap: 8px;
   }
 
-  .hud-dex-layout,
-  .hud-dex-grid,
-  .hud-dex-split,
-  .hud-missions-grid,
-  .hud-mission-grid,
-  .hud-settings-grid {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 10px !important;
-    overflow-y: auto !important;
-  }
-
-  .hud-dex-box,
-  .hud-dex-body {
+  .hud-map-box canvas {
+    max-width: 100%;
     height: auto !important;
-    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
-    overflow-y: auto !important;
+  }
+
+  .hud-map-header,
+  .hud-modal-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .hud-tabs {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  /* Mission Board & RFC Dex vertical stack with reliable independent scrolling */
+  .hud-dex-box {
+    height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+
+  .hud-dex-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .hud-dex-split {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .hud-dex-list {
-    width: 100% !important;
-    max-height: 180px !important;
-    overflow-y: auto !important;
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: 32vh;
+    min-height: 76px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding-right: 2px;
+  }
+
+  .hud-dex-item {
+    padding: 7px 9px;
   }
 
   .hud-dex-detail {
-    width: 100% !important;
-    overflow-y: visible !important;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    padding: 10px 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
   }
 
-  .hud-keys,
-  .hud-records {
-    display: none !important;
+  .hud-dex-title {
+    font-size: 15px;
   }
 
-  /* Compact, essential notifications on mobile */
-  .hud-toast-stack {
-    top: max(54px, env(safe-area-inset-top)) !important;
-    gap: 4px !important;
-    max-width: 82vw !important;
+  .hud-dex-copy {
+    font-size: 12px;
+    line-height: 1.45;
   }
 
-  .hud-toast {
-    padding: 5px 10px !important;
-    font-size: 11px !important;
-    line-height: 1.25 !important;
+  .hud-mission-obj-row {
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 11px;
   }
 
-  .hud-pager {
-    padding: 7px 10px !important;
-    max-width: 82vw !important;
-    font-size: 11px !important;
-  }
-
-  .hud-pager-title {
-    font-size: 9px !important;
-  }
-
-  .hud-pager-body {
-    font-size: 11px !important;
-    line-height: 1.3 !important;
-  }
-
-  .hud-prompt {
-    bottom: 132px !important;
-    padding: 5px 10px !important;
-    font-size: 11px !important;
-    max-width: 86vw !important;
-  }
-
-  .hud-modal-header {
+  .hud-mission-actions {
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .hud-ach-grid {
+    grid-template-columns: 1fr;
   }
 
   .hud-setting-row {
     flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Compact, non-overlapping notifications on mobile */
+  .hud-toast-stack {
+    max-width: 82vw;
+    gap: 4px;
+  }
+
+  .hud-toast {
+    padding: 4px 10px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  /* Pager at upper-center so it never collides with bottom prompt or touch buttons */
+  .hud-pager {
+    top: max(68px, env(safe-area-inset-top));
+    bottom: auto;
+    width: min(340px, 88vw);
+    padding: 6px 10px;
+  }
+
+  .hud-pager--visible {
+    transform: translate(-50%, 0);
+  }
+
+  .hud-pager-title {
+    font-size: 9px;
+    margin-bottom: 2px;
+  }
+
+  .hud-pager-body {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  /* Action prompt sits cleanly above the virtual touch controls */
+  .hud-prompt {
+    bottom: 138px;
+    padding: 5px 10px;
+    font-size: 10px;
+    max-width: 78vw;
+    text-align: center;
+    z-index: 20;
+  }
+}
+
+/* Short landscape phones: make split modals side-by-side again & tighten heights */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-dex-split {
+    display: grid;
+    grid-template-columns: 200px 1fr;
     gap: 8px;
+  }
+
+  .hud-dex-list {
+    max-height: none;
+    height: 100%;
+  }
+
+  .hud-bottom-right {
+    margin-bottom: 0;
+  }
+
+  .hud-minimap {
+    width: 96px;
+    height: 72px;
+  }
+
+  .hud-prompt {
+    bottom: 18px;
+    max-width: 48vw;
   }
 }
 
 @media (pointer: coarse) {
   .hud-btn {
-    min-height: 40px;
+    min-height: 36px;
   }
 
   .hud-keys,
-  .hud-records {
-    display: none !important;
+  .hud-records,
+  .hud-fps {
+    display: none;
   }
 }
 
