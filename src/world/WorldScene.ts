@@ -2042,6 +2042,11 @@ export class WorldScene extends Phaser.Scene {
       const cBody = carrier?.getBody();
       const playerInWater = isPointInWater(this.player.x, this.player.y);
       const wantSprint = !this.inputPaused && (this.keys.shift.isDown || virtualInput.shift);
+      const usingTouchJoy =
+        virtualInput.up || virtualInput.down || virtualInput.left || virtualInput.right;
+      const effectiveControlMode = usingTouchJoy
+        ? 'screen'
+        : this.services.store.getState().settings.onFootControlMode;
       const footJump = this.player.stepOnFoot(
         turnInput,
         moveInput,
@@ -2050,7 +2055,7 @@ export class WorldScene extends Phaser.Scene {
         cBody?.velocity.x ?? 0,
         cBody?.velocity.y ?? 0,
         playerInWater,
-        this.services.store.getState().settings.onFootControlMode,
+        effectiveControlMode,
         wantSprint,
       );
       isAirborne = this.player.jumpState.airborne;
