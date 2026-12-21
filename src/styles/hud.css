@@ -1414,10 +1414,11 @@ body,
     flex: 1 1 auto;
   }
 
-  /* Take top-center toast stack out of row-1 flow so it never pushes top-right down */
+  /* Take top-center toast stack out of row-1 flow so it never overlaps stats */
   .hud-top-center {
     position: fixed;
-    top: max(62px, env(safe-area-inset-top));
+    top: auto;
+    bottom: 268px;
     left: 50%;
     transform: translateX(-50%);
     width: auto;
@@ -1543,13 +1544,15 @@ body,
     gap: 8px;
   }
 
-  .hud-map-box canvas {
+  .hud-map-box canvas,
+  .hud-map-full {
     max-width: 100%;
-    max-height: calc(100dvh - 110px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     width: auto !important;
     height: auto !important;
     margin: 0 auto;
     display: block;
+    object-fit: contain;
   }
 
   .hud-map-header,
@@ -1729,6 +1732,12 @@ body,
   .hud-pager {
     bottom: 64px;
     max-width: 56vw;
+  }
+
+  .hud-top-center {
+    top: max(56px, env(safe-area-inset-top));
+    bottom: auto;
+    max-width: 54vw;
   }
 
   .hud-prompt {
