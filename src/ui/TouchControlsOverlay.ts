@@ -54,8 +54,14 @@ export class TouchControlsOverlay {
   constructor() {
     this.element = el('div', 'touch-controls');
 
-    // Left: Virtual Joystick
+    // Left: Virtual Joystick with subtle cardinal indicators
     this.joyBase = el('div', 'touch-joy-base');
+    this.joyBase.append(
+      el('span', 'touch-joy-arrow touch-joy-arrow--up', '▲'),
+      el('span', 'touch-joy-arrow touch-joy-arrow--down', '▼'),
+      el('span', 'touch-joy-arrow touch-joy-arrow--left', '◄'),
+      el('span', 'touch-joy-arrow touch-joy-arrow--right', '►'),
+    );
     this.joyKnob = el('div', 'touch-joy-knob');
     this.joyBase.append(this.joyKnob);
 
@@ -123,8 +129,10 @@ export class TouchControlsOverlay {
     btn.type = 'button';
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       btn.classList.add('touch-btn--pressed');
       btn.setPointerCapture(e.pointerId);
+      navigator.vibrate?.(8);
       virtualInput[flag] = true;
     });
     const release = () => {
@@ -146,8 +154,10 @@ export class TouchControlsOverlay {
     btn.type = 'button';
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       btn.classList.add('touch-btn--pressed');
       btn.setPointerCapture(e.pointerId);
+      navigator.vibrate?.(8);
       if (holdFlag) virtualInput[holdFlag] = true;
       virtualInput.onAction?.(action);
     });

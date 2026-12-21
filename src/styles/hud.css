@@ -1509,7 +1509,21 @@ body,
   border: 2px solid #f4eee3;
   pointer-events: none;
   will-change: transform;
+  z-index: 2;
 }
+
+.touch-joy-arrow {
+  position: absolute;
+  font-size: 10px;
+  color: rgba(231, 191, 109, 0.55);
+  pointer-events: none;
+  line-height: 1;
+}
+
+.touch-joy-arrow--up { top: 8px; left: 50%; transform: translateX(-50%); }
+.touch-joy-arrow--down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.touch-joy-arrow--left { left: 8px; top: 50%; transform: translateY(-50%); }
+.touch-joy-arrow--right { right: 8px; top: 50%; transform: translateY(-50%); }
 
 .touch-actions {
   display: flex;
