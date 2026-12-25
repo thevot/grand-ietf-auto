@@ -2,6 +2,11 @@
 
 All notable changes to **GRAND IETF AUTO: RFC City** are documented in this file.
 
+## [0.2.1] - 2026-12-25
+
+### Changed
+- **Driving on touch screens:** the joystick now shows where to go, as it does on foot, instead of standing in for the arrow keys. A gentle push drives slowly, the car slows by itself for sharp corners, and a push behind it turns the car round. `DRIFT` is still the handbrake, and keyboard driving is unchanged.
+
 ## [0.2.0] - 2026-12-25
 
 Existing saves carry over.

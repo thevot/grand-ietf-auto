@@ -52,6 +52,8 @@
 
 Every key except `ESC` can be changed in **Settings → Keys**, two per action, and the on-screen hints follow your choice. `\` is the key left of `1` on Italian keyboards.
 
+On touch screens the joystick shows where to go, on foot and at the wheel. In a car a gentle push drives slowly, a push behind it turns the car round, and `DRIFT` is the handbrake.
+
 ## Quick Start
 
 ```bash
