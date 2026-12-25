@@ -72,6 +72,12 @@ export function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+/** Waits for the game loop to run a few times, however slow the machine is. */
+export async function waitFrames(page: Page, count = 3): Promise<void> {
+  const from = await page.evaluate(() => window.__rfcDev!.game.loop.frame);
+  await page.waitForFunction((target) => window.__rfcDev!.game.loop.frame >= target, from + count);
+}
+
 /** Holds a key long enough for the game loop to act on it. */
 export async function holdKey(page: Page, key: string, ms: number): Promise<void> {
   await page.keyboard.down(key);
