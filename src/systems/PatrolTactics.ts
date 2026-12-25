@@ -37,18 +37,22 @@ export function patrolProfile(stars: number): PatrolProfile {
 
 /** Throttle and brake for a chaser that wants to close in up to its standoff distance. */
 export function chaseControls(args: {
+  /** Still to cover: straight to the player, or along the streets. */
   distance: number;
   profile: PatrolProfile;
   forwardSpeed: number;
   playerSpeed: number;
+  /** A lower ceiling for now, such as a corner coming up. */
+  speedLimit?: number;
 }): { desiredSpeed: number; throttle: number; brake: number } {
-  const { distance, profile, forwardSpeed, playerSpeed } = args;
+  const { distance, profile, forwardSpeed, playerSpeed, speedLimit = Infinity } = args;
   let desiredSpeed = profile.speedCap;
   if (profile.standoffPx > 0) {
     const gap = distance - profile.standoffPx;
     desiredSpeed =
       gap <= 0 ? 0 : Math.min(profile.speedCap, gap * 0.05 + Math.min(playerSpeed, profile.speedCap) * 0.8);
   }
+  desiredSpeed = Math.min(desiredSpeed, speedLimit);
 
   if (forwardSpeed < desiredSpeed - 0.15) return { desiredSpeed, throttle: 0.92, brake: 0 };
   // Braking below ~0.25 would engage reverse, so only brake while still rolling forward
@@ -60,6 +64,68 @@ export function chaseControls(args: {
 export interface Point {
   x: number;
   y: number;
+}
+
+/** A chaser slows to this speed before a corner, so that it does not fly off the road. */
+export const CORNER_SPEED = 5.5;
+export const CORNER_BRAKING_PX = 200;
+/** Legs shorter than this are steps onto or off the road, not corners. */
+const MIN_CORNER_LEG_PX = 60;
+
+export interface RouteAim {
+  /** Where to steer for: a little way further along the route. */
+  target: Point;
+  /** Length of the route still ahead. */
+  remaining: number;
+  /** Distance to the next sharp corner; Infinity if there is none. */
+  toCorner: number;
+}
+
+/** Follows a street route from wherever the car has got to on it. */
+export function aimAlongRoute(route: readonly Point[], from: Point, lookahead: number): RouteAim {
+  const legs = route.slice(1).map((end, i) => {
+    const start = route[i]!;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    return { start, dx, dy, length: Math.hypot(dx, dy) };
+  });
+
+  // The closest point of the route; a later leg wins a tie, so a car never turns back at a joint.
+  let here = { leg: 0, t: 0, off: Infinity };
+  legs.forEach(({ start, dx, dy, length }, leg) => {
+    const along = length > 0 ? ((from.x - start.x) * dx + (from.y - start.y) * dy) / length ** 2 : 0;
+    const t = Math.max(0, Math.min(1, along));
+    const off = Math.hypot(from.x - start.x - dx * t, from.y - start.y - dy * t);
+    if (off <= here.off) here = { leg, t, off };
+  });
+
+  let target: Point = route.at(-1) ?? from;
+  let targetFound = false;
+  let ahead = 0;
+  let toCorner = Infinity;
+  for (let i = here.leg; i < legs.length; i++) {
+    const leg = legs[i]!;
+    const done = i === here.leg ? here.t : 0;
+    const left = leg.length * (1 - done);
+    if (!targetFound && ahead + left >= lookahead) {
+      const t = done + (lookahead - ahead) / leg.length;
+      target = { x: leg.start.x + leg.dx * t, y: leg.start.y + leg.dy * t };
+      targetFound = true;
+    }
+    ahead += left;
+
+    const next = legs[i + 1];
+    if (
+      toCorner === Infinity &&
+      next &&
+      leg.length >= MIN_CORNER_LEG_PX &&
+      next.length >= MIN_CORNER_LEG_PX &&
+      (leg.dx * next.dx + leg.dy * next.dy) / (leg.length * next.length) < 0.7
+    ) {
+      toCorner = ahead;
+    }
+  }
+  return { target, remaining: ahead + (legs.length > 0 ? here.off : 0), toCorner };
 }
 
 /** The part of the world currently on screen. */

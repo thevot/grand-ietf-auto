@@ -47,14 +47,22 @@ export class SpontaneousEventSystem {
   private readonly bus: EventBus;
   private active: ActiveCityEventState | null = null;
   private cooldownMs: number;
-  private nextIndex = 0;
+  private readonly rng: () => number;
+  /** The events still to come in this round, in random order. */
+  private bag: CityEventId[] = [];
+  private lastId: CityEventId | null = null;
 
   private static readonly FIRST_EVENT_DELAY_MS = 22000;
   private static readonly BETWEEN_EVENTS_MS = 38000;
 
-  constructor(bus: EventBus, initialDelayMs = SpontaneousEventSystem.FIRST_EVENT_DELAY_MS) {
+  constructor(
+    bus: EventBus,
+    initialDelayMs = SpontaneousEventSystem.FIRST_EVENT_DELAY_MS,
+    rng: () => number = Math.random,
+  ) {
     this.bus = bus;
     this.cooldownMs = initialDelayMs;
+    this.rng = rng;
   }
 
   getActiveEvent(): ActiveCityEventState | null {
@@ -72,6 +80,7 @@ export class SpontaneousEventSystem {
       this.endActiveEvent();
     }
     this.active = { def, remainingMs: def.durationMs };
+    this.lastId = def.id;
     this.bus.emit('city_event:started', {
       id: def.id,
       title: def.title,
@@ -93,11 +102,24 @@ export class SpontaneousEventSystem {
     }
 
     this.cooldownMs -= dtMs;
-    if (this.cooldownMs <= 0) {
-      const def = MVP_CITY_EVENTS[this.nextIndex % MVP_CITY_EVENTS.length]!;
-      this.nextIndex += 1;
-      this.triggerEvent(def.id);
+    if (this.cooldownMs <= 0) this.triggerEvent(this.drawEvent());
+  }
+
+  /** Every event once per round, shuffled, and never the same one twice in a row. */
+  private drawEvent(): CityEventId {
+    if (!this.bag.some((id) => id !== this.lastId)) {
+      const round = MVP_CITY_EVENTS.map((event) => event.id);
+      for (let i = round.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [round[i], round[j]] = [round[j]!, round[i]!];
+      }
+      this.bag.push(...round);
     }
+    const [id] = this.bag.splice(
+      this.bag.findIndex((candidate) => candidate !== this.lastId),
+      1,
+    );
+    return id!;
   }
 
   private endActiveEvent(): void {

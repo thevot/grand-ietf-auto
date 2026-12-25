@@ -145,12 +145,41 @@ describe('SpontaneousEventSystem', () => {
 
     expect(events.getActiveEvent()).toBeNull();
     events.step(1100);
-    expect(events.getActiveEvent()?.def.id).toBe('packet_storm');
-    expect(started).toEqual(['packet_storm']);
+    const first = events.getActiveEvent()!.def.id;
+    expect(started).toEqual([first]);
 
     events.step(35000);
     expect(events.getActiveEvent()).toBeNull();
-    expect(ended).toEqual(['packet_storm']);
+    expect(ended).toEqual([first]);
+  });
+
+  it('shuffles the events: each once per round, never the same twice in a row', () => {
+    const bus = new EventBus();
+    let seed = 7;
+    const rng = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const events = new SpontaneousEventSystem(bus, 0, rng);
+    const started: string[] = [];
+    bus.on('city_event:started', ({ id }) => started.push(id));
+
+    for (let i = 0; i < 40; i++) {
+      events.step(40000); // the wait between events
+      events.step(40000); // the event itself
+    }
+
+    expect(started).toHaveLength(40);
+    for (let i = 0; i < 40; i += 4) expect(new Set(started.slice(i, i + 4)).size).toBe(4);
+    started.slice(1).forEach((id, i) => expect(id).not.toBe(started[i]));
+    const rounds = Array.from({ length: 10 }, (_, i) => started.slice(i * 4, i * 4 + 4).join());
+    expect(new Set(rounds).size).toBeGreaterThan(1);
+  });
+
+  it('does not repeat an event that a cheat has just set off', () => {
+    const bus = new EventBus();
+    const events = new SpontaneousEventSystem(bus, 0, () => 0.999); // keeps the written order
+    events.triggerEvent('packet_storm');
+    events.step(40000);
+    events.step(40000);
+    expect(events.getActiveEvent()!.def.id).toBe('dns_failure');
   });
 });
 

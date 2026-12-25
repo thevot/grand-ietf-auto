@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import { ASSET_KEYS } from '../../assets/AssetManifest';
 import type { VehicleSpec } from '../../schemas/vehicle';
 import {
+  aimAlongRoute,
   chaseControls,
+  CORNER_BRAKING_PX,
+  CORNER_SPEED,
   isInView,
   patrolProfile,
   pickHiddenPoint,
@@ -11,11 +14,15 @@ import {
 import { getSurfaceType } from '../CityMap';
 import { SAND_SPEED_FACTOR } from '../DrivingPhysics';
 import { VehicleEntity } from '../entities/VehicleEntity';
+import { computeRoadRoute, isConnectorClear, type NavPoint } from '../NavigationRouter';
 import type { LaneEdge, RoadGraph } from '../RoadGraph';
 
 /** How far beyond the screen edge a unit must be before it may appear, vanish or repair itself. */
 const OFFSCREEN_MARGIN = 90;
 const CHASE_START_GRACE_MS = 3000;
+/** How often a chaser that cannot see you works out its way again. */
+const ROUTE_REFRESH_MS = 400;
+const ROUTE_LOOKAHEAD_PX = 110;
 
 export const PATROL_VEHICLE_SPEC: VehicleSpec = {
   id: 'patrol-cruiser',
@@ -48,6 +55,9 @@ interface PatrolUnit {
   stuckMs: number;
   barkCooldownMs: number;
   engaged: boolean;
+  /** The streets to the player, while they are out of sight. */
+  route: readonly NavPoint[] | null;
+  routeAgeMs: number;
 }
 
 const PATROL_BARKS = [
@@ -120,6 +130,8 @@ export class PatrolManager {
         stuckMs: 0,
         barkCooldownMs: 2500 + i * 900,
         engaged: false,
+        route: null,
+        routeAgeMs: 0,
       });
     }
   }
@@ -146,6 +158,7 @@ export class PatrolManager {
       u.edge = edge;
       u.engaged = false;
       u.stuckMs = 0;
+      u.route = null;
       u.vehicle.repair();
       u.vehicle.sprite.setPosition(mx, my);
       u.vehicle.sprite.setVelocity(0, 0);
@@ -243,16 +256,18 @@ export class PatrolManager {
           pinnedByPatrol = true;
         }
 
-        // Steer toward the player; back up briefly if stuck on a wall
-        const desiredAngle = Math.atan2(playerY - v.y, playerX - v.x);
+        // Head for the player, or follow the streets; back up briefly if stuck on a wall
+        const way = this.wayTo(unit, { x: playerX, y: playerY }, dist, profile.sightPx, dtMs);
+        const desiredAngle = Math.atan2(way.target.y - v.y, way.target.x - v.x);
         const angleDiff = Phaser.Math.Angle.Wrap(desiredAngle - v.rotation);
         const body = v.getBody();
         const speed = Math.hypot(body.velocity.x, body.velocity.y);
         const drive = chaseControls({
-          distance: dist,
+          distance: way.distance,
           profile,
           forwardSpeed: body.velocity.x * Math.cos(v.rotation) + body.velocity.y * Math.sin(v.rotation),
           playerSpeed,
+          speedLimit: way.toCorner < CORNER_BRAKING_PX ? CORNER_SPEED : undefined,
         });
 
         // Holding at standoff distance on purpose is not being stuck
@@ -332,6 +347,28 @@ export class PatrolManager {
     return { spottedByPatrol, pinnedByPatrol, nearestChasingProximity };
   }
 
+  /** Where a chaser should head: straight at a player in sight, otherwise along the streets. */
+  private wayTo(
+    unit: PatrolUnit,
+    player: { x: number; y: number },
+    distance: number,
+    sightPx: number,
+    dtMs: number,
+  ): { target: { x: number; y: number }; distance: number; toCorner: number } {
+    const v = unit.vehicle;
+    if (distance < sightPx && isConnectorClear(v.x, v.y, player.x, player.y)) {
+      unit.route = null;
+      return { target: player, distance, toCorner: Infinity };
+    }
+    unit.routeAgeMs += dtMs;
+    if (!unit.route || unit.routeAgeMs >= ROUTE_REFRESH_MS) {
+      unit.route = computeRoadRoute(v.x, v.y, player.x, player.y, v.rotation).points;
+      unit.routeAgeMs = 0;
+    }
+    const aim = aimAlongRoute(unit.route, v, ROUTE_LOOKAHEAD_PX);
+    return { target: aim.target, distance: Math.max(distance, aim.remaining), toCorner: aim.toCorner };
+  }
+
   /** Moves a lagging unit to a road point that is off screen. Returns false if there is none. */
   private dispatchReinforcement(
     unit: PatrolUnit,
@@ -349,6 +386,7 @@ export class PatrolManager {
 
     unit.edge = spot.edge;
     unit.stuckMs = 0;
+    unit.route = null;
     unit.vehicle.sprite.setPosition(spot.x, spot.y);
     unit.vehicle.sprite.setVelocity(0, 0);
     unit.vehicle.sprite.setRotation(Math.atan2(player.y - spot.y, player.x - spot.x));

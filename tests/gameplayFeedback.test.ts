@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getVehicleSpecById } from '../src/core/ContentLoader';
 import { GAME_CONFIG } from '../src/core/Config';
 import {
+  aimAlongRoute,
   chaseControls,
   isInView,
   isPlayerAtFault,
@@ -19,6 +20,40 @@ import {
   SWIM_GRACE_MS,
 } from '../src/world/FootPhysics';
 import { hornFleeDirection } from '../src/world/hornReaction';
+
+describe('a chaser following the streets', () => {
+  // West along a road, then south at the corner
+  const route = [
+    { x: 600, y: 300 },
+    { x: 200, y: 300 },
+    { x: 200, y: 900 },
+  ];
+
+  it('steers a little way ahead on the route, around the corner when it is near', () => {
+    expect(aimAlongRoute(route, { x: 600, y: 300 }, 110).target).toEqual({ x: 490, y: 300 });
+    expect(aimAlongRoute(route, { x: 260, y: 310 }, 110).target).toEqual({ x: 200, y: 350 });
+  });
+
+  it('knows how far is left and where the corner is', () => {
+    const start = aimAlongRoute(route, { x: 600, y: 300 }, 110);
+    expect(start.remaining).toBe(1000);
+    expect(start.toCorner).toBe(400);
+    const past = aimAlongRoute(route, { x: 200, y: 500 }, 110);
+    expect(past.remaining).toBeCloseTo(400);
+    expect(past.toCorner).toBe(Infinity);
+  });
+
+  it('does not take the step from a lane onto the road for a corner', () => {
+    const fromLane = [{ x: 600, y: 334 }, { x: 600, y: 300 }, { x: 200, y: 300 }];
+    expect(aimAlongRoute(fromLane, fromLane[0]!, 110).toCorner).toBe(Infinity);
+  });
+
+  it('heads for the end of a route shorter than its reach', () => {
+    const short = [{ x: 0, y: 0 }, { x: 40, y: 0 }];
+    expect(aimAlongRoute(short, { x: 0, y: 0 }, 110).target).toEqual({ x: 40, y: 0 });
+    expect(aimAlongRoute([], { x: 5, y: 5 }, 110).target).toEqual({ x: 5, y: 5 });
+  });
+});
 
 describe('police pressure scales with the Wanted stars', () => {
   it('never gets gentler as the stars go up', () => {
@@ -55,6 +90,13 @@ describe('police pressure scales with the Wanted stars', () => {
     const far = chaseControls({ distance: 600, profile, forwardSpeed: 1, playerSpeed: 0 });
     expect(far.throttle).toBeGreaterThan(0);
     expect(far.desiredSpeed).toBe(profile.speedCap);
+  });
+
+  it('slows for a limit set by the road', () => {
+    const profile = patrolProfile(5);
+    const braking = chaseControls({ distance: 600, profile, forwardSpeed: 9, playerSpeed: 0, speedLimit: 5 });
+    expect(braking).toMatchObject({ desiredSpeed: 5, throttle: 0 });
+    expect(braking.brake).toBeGreaterThan(0);
   });
 
   it('really stays at its speed cap while chasing flat out', () => {
