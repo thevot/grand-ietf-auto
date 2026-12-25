@@ -15,7 +15,6 @@ import type { DispatcherSystem } from '../systems/DispatcherSystem';
 import { generateCourierJob, type CourierJobPlan } from '../systems/CourierJobSystem';
 import type { EconomySystem } from '../systems/EconomySystem';
 import type { MissionEngine } from '../systems/MissionEngine';
-import { activeAvoidZones } from '../systems/MissionEngine';
 import { isPlayerAtFault } from '../systems/PatrolTactics';
 import { applyUpgrades, type ProgressionSystem } from '../systems/ProgressionSystem';
 import type { RfcDexSystem } from '../systems/RfcDexSystem';
@@ -43,6 +42,7 @@ import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
 import { buildCity } from './scene/city';
 import { Effects } from './scene/effects';
+import { MissionMarkers, RfcBeacons } from './scene/markers';
 import {
   breakHydrant,
   smashProp,
@@ -72,26 +72,6 @@ export interface WorldSceneServices {
   progression: ProgressionSystem;
 }
 
-interface RfcBeacon {
-  rfcNumber: number;
-  x: number;
-  y: number;
-  ring: Phaser.GameObjects.Arc;
-  label: Phaser.GameObjects.Text;
-  collected: boolean;
-}
-
-const RFC_BEACON_SPOTS: readonly { rfcNumber: number; x: number; y: number }[] = [
-  { rfcNumber: 8200, x: 1090, y: 690 }, // Outside ::1 FLATS
-  { rfcNumber: 2119, x: 1210, y: 760 }, // Localhost East shortcut alley
-  { rfcNumber: 8174, x: 1840, y: 985 }, // DNS Square SW corner
-  { rfcNumber: 9110, x: 3190, y: 715 }, // Hidden courtyard beside 404 Store
-  { rfcNumber: 1149, x: 2010, y: 1950 }, // Packet Park central pond bridge
-  { rfcNumber: 7282, x: 3190, y: 1880 }, // IETF Campus courtyard
-  { rfcNumber: 9000, x: 4520, y: 580 }, // Port 80 Waterfront wooden pier
-  { rfcNumber: 768, x: 3195, y: 3340 }, // SYN-ACK Beach pier tip!
-];
-
 const GARAGE_PAINT_PALETTE: readonly { name: string; hex: number; css: string }[] = [
   { name: 'CYBER CYAN', hex: 0x4cc9f0, css: '#4cc9f0' },
   { name: 'SYNTH MAGENTA', hex: 0xf72585, css: '#f72585' },
@@ -117,12 +97,9 @@ export class WorldScene extends Phaser.Scene {
   private phoneRingSoundMs = 0;
   private dynamicProps: Phaser.Physics.Matter.Image[] = [];
   private hydrants: HydrantProp[] = [];
-  private beacons: RfcBeacon[] = [];
+  private beacons!: RfcBeacons;
+  private missionMarkers!: MissionMarkers;
   private waterTiles: Phaser.GameObjects.TileSprite[] = [];
-  private missionRing!: Phaser.GameObjects.Arc;
-  private missionLabel!: Phaser.GameObjects.Text;
-  private missionZoneRect!: Phaser.GameObjects.Rectangle;
-  private missionZoneLabel!: Phaser.GameObjects.Text;
   private humHornCooldownMs = 0;
   private ipv6Labels: Phaser.GameObjects.Text[] = [];
   private pulseClockMs = 0;
@@ -205,7 +182,8 @@ export class WorldScene extends Phaser.Scene {
     this.phoneRings = props.phoneRings;
     this.dynamicProps = props.dynamicProps;
     this.hydrants = props.hydrants;
-    this.spawnRfcBeacons();
+    this.beacons = new RfcBeacons(this);
+    this.missionMarkers = new MissionMarkers(this);
     this.setupLivingSystems();
     this.setupCollisions();
     this.setupControls();
@@ -318,6 +296,10 @@ export class WorldScene extends Phaser.Scene {
       : { x: this.player.x, y: this.player.y };
   }
 
+  public syncBeaconVisibility(): void {
+    this.beacons.sync();
+  }
+
   private syncMissionSnapshot(): void {
     const active = this.services.missions.getActiveMission();
     this.services.store.patch({
@@ -326,28 +308,7 @@ export class WorldScene extends Phaser.Scene {
       missionsTotalCount: this.services.missions.getCatalog().length,
     });
 
-    // 451 "legal block": a red restricted area drawn on the street while the draft is running
-    const zone = activeAvoidZones(active)[0];
-    if (zone) {
-      this.missionZoneRect
-        .setPosition(zone.x + zone.w / 2, zone.y + zone.h / 2)
-        .setSize(zone.w, zone.h)
-        .setVisible(true);
-      this.missionZoneLabel
-        .setPosition(zone.x + zone.w / 2, zone.y + zone.h / 2)
-        .setVisible(true);
-    } else {
-      this.missionZoneRect.setVisible(false);
-      this.missionZoneLabel.setVisible(false);
-    }
-    if (active?.activeWaypoint) {
-      const wp = active.activeWaypoint.waypoint;
-      this.missionRing.setPosition(wp.x, wp.y).setRadius(Math.min(54, wp.radius * 0.65)).setVisible(true);
-      this.missionLabel.setPosition(wp.x, wp.y - 46).setText(`★ ${wp.label}`).setVisible(true);
-    } else {
-      this.missionRing.setVisible(false);
-      this.missionLabel.setVisible(false);
-    }
+    this.missionMarkers.show(active);
   }
 
   public setInputPaused(paused: boolean, freezeSimulation = false): void {
@@ -395,87 +356,6 @@ export class WorldScene extends Phaser.Scene {
     );
   }
 
-  private spawnRfcBeacons(): void {
-    this.beacons = RFC_BEACON_SPOTS.map((spot) => {
-      const discovered = this.services.rfcDex.isDiscovered(spot.rfcNumber);
-      const ring = this.add
-        .circle(spot.x, spot.y, 14, 0x57d6e6, 0.25)
-        .setStrokeStyle(2, 0xf4d35e, 0.9)
-        .setDepth(15)
-        .setVisible(!discovered);
-
-      const label = this.add
-        .text(spot.x, spot.y - 20, `RFC ${spot.rfcNumber}`, {
-          fontFamily: 'Cascadia Mono, Consolas, monospace',
-          fontSize: '10px',
-          fontStyle: 'bold',
-          color: '#f4d35e',
-          backgroundColor: 'rgba(14, 20, 27, 0.78)',
-          padding: { x: 4, y: 2 },
-        })
-        .setOrigin(0.5)
-        .setDepth(15)
-        .setVisible(!discovered);
-
-      return {
-        rfcNumber: spot.rfcNumber,
-        x: spot.x,
-        y: spot.y,
-        ring,
-        label,
-        collected: discovered,
-      };
-    });
-
-    // 451 legal-block zone (hidden unless a draft with an "avoid_zone" objective is running)
-    this.missionZoneRect = this.add
-      .rectangle(0, 0, 100, 100, 0xef4444, 0.2)
-      .setStrokeStyle(4, 0xef4444, 0.85)
-      .setDepth(11)
-      .setVisible(false);
-    this.missionZoneLabel = this.add
-      .text(0, 0, '451\nUNAVAILABLE FOR\nLEGAL REASONS', {
-        fontFamily: 'Cascadia Mono, Consolas, monospace',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffb4b4',
-        stroke: '#2a0a0a',
-        strokeThickness: 4,
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setDepth(12)
-      .setVisible(false);
-
-    // Mission active waypoint visual (hidden during Free Roam!)
-    this.missionRing = this.add
-      .circle(0, 0, 44, 0xf4d35e, 0.16)
-      .setStrokeStyle(3, 0xf4d35e, 0.95)
-      .setDepth(16)
-      .setVisible(false);
-    this.missionLabel = this.add
-      .text(0, 0, '', {
-        fontFamily: 'Cascadia Mono, Consolas, monospace',
-        fontSize: '12px',
-        fontStyle: 'bold',
-        color: '#f4d35e',
-        backgroundColor: 'rgba(14, 20, 27, 0.88)',
-        padding: { x: 6, y: 3 },
-      })
-      .setOrigin(0.5)
-      .setDepth(70)
-      .setVisible(false);
-  }
-
-  public syncBeaconVisibility(): void {
-    for (const b of this.beacons) {
-      const discovered = this.services.rfcDex.isDiscovered(b.rfcNumber);
-      b.collected = discovered;
-      b.ring.setVisible(!discovered);
-      b.label.setVisible(!discovered);
-    }
-  }
-
   private applyCheatCode(code: CheatCode): void {
     const px = this.activeVehicle ? this.activeVehicle.x : this.player.x;
     const py = this.activeVehicle ? this.activeVehicle.y : this.player.y;
@@ -519,8 +399,8 @@ export class WorldScene extends Phaser.Scene {
       case 'PING':
         this.services.audio.playPingSonar();
         this.effects.sonarRing(px, py, 0x57d6e6);
-        for (const b of this.beacons) {
-          if (!b.collected) this.effects.sonarRing(b.x, b.y, 0xf4d35e);
+        for (const b of this.beacons.uncollected()) {
+          this.effects.sonarRing(b.x, b.y, 0xf4d35e);
         }
         break;
       case 'RFC1149':
@@ -1149,12 +1029,8 @@ export class WorldScene extends Phaser.Scene {
         wt.tilePositionY += 0.07;
       }
       const pulse = 1 + Math.sin(this.pulseClockMs * 0.0055) * 0.14;
-      for (const b of this.beacons) {
-        if (!b.collected) b.ring.setScale(pulse);
-      }
-      if (this.missionRing.visible) {
-        this.missionRing.setScale(1 + Math.sin(this.pulseClockMs * 0.007) * 0.12);
-      }
+      this.beacons.pulse(pulse);
+      this.missionMarkers.pulse(this.pulseClockMs);
     }
 
     this.updateCamera();
@@ -1591,16 +1467,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     // Collectible RFC Beacons pickup check
-    for (const b of this.beacons) {
-      if (b.collected) continue;
-      if (Phaser.Math.Distance.Between(px, py, b.x, b.y) < 34) {
-        b.collected = true;
-        b.ring.setVisible(false);
-        b.label.setVisible(false);
-        this.effects.sonarRing(b.x, b.y, 0x57d6e6);
-        this.services.bus.emit('rfc:beacon_collected', { rfcNumber: b.rfcNumber });
-      }
-    }
+    this.beacons.collect(px, py);
 
     // Optional IPV6 cheat license plates floating over nearby vehicles
     if (this.ipv6PlatesEnabled) {
