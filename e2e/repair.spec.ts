@@ -1,6 +1,14 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { enterCity, enterNearestCar, hudState, openGame, saveWith, seedStorage } from './helpers';
+import {
+  enterCity,
+  enterNearestCar,
+  hudState,
+  obstructions,
+  openGame,
+  saveWith,
+  seedStorage,
+} from './helpers';
 
 /** Wears the driven car down to the given share of its chassis. */
 const wearDown = (share: number) => {
@@ -16,6 +24,25 @@ const push = () => {
   window.__rfcDev!.scene['activeVehicle']!.sprite.setVelocity(0, 4);
 };
 const badge = (page: Page) => page.locator('.hud-badge--drift');
+const fixButton = (page: Page) => page.locator('.touch-btn--repair');
+
+/** The other buttons, and the joystick, that share some of the button's area. */
+async function sharingItsArea(button: Locator): Promise<string[]> {
+  return button.evaluate((element) => {
+    const own = element.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>('#hud-root button, #hud-root .touch-joy-base')]
+      .filter((other) => other !== element)
+      .filter((other) => other.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
+      .filter((other) => {
+        const rect = other.getBoundingClientRect();
+        return (
+          Math.min(own.right, rect.right) > Math.max(own.left, rect.left) &&
+          Math.min(own.bottom, rect.bottom) > Math.max(own.top, rect.top)
+        );
+      })
+      .map((other) => other.className);
+  });
+}
 
 async function driveACar(page: Page): Promise<void> {
   await openGame(page);
@@ -64,4 +91,47 @@ test('patches a wreck for free when the money is gone', async ({ page }) => {
   await page.keyboard.press('y');
   await expect.poll(() => page.evaluate(chassis)).toBeCloseTo(0.3, 2);
   expect((await hudState(page)).money).toBe(0);
+});
+
+for (const viewport of [
+  { width: 360, height: 640 },
+  { width: 844, height: 390 },
+]) {
+  test.describe(`on a ${viewport.width}×${viewport.height} phone`, () => {
+    test.use({ viewport, isMobile: true, hasTouch: true });
+
+    test('repairs with the FIX button, which covers no other control', async ({ page }) => {
+      await driveACar(page);
+      await expect(fixButton(page)).toBeHidden();
+
+      await page.evaluate(wearDown, 0.5);
+      await expect(fixButton(page)).toHaveAccessibleName('Repair for $35');
+      await expect(badge(page)).toHaveText('REPAIR $35');
+      expect(await obstructions(fixButton(page))).toEqual([]);
+      expect(await sharingItsArea(fixButton(page))).toEqual([]);
+
+      await fixButton(page).tap();
+      await expect(badge(page)).toHaveText('REPAIRING · $35');
+      await expect.poll(() => page.evaluate(chassis)).toBe(1);
+      await expect.poll(async () => (await hudState(page)).money).toBe(150 - 35);
+      await expect(fixButton(page)).toBeHidden();
+    });
+  });
+}
+
+test.describe('on a phone with no money left', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('patches a wreck for free with the FIX button', async ({ page }) => {
+    await seedStorage(page, JSON.stringify(saveWith((save) => (save.money = 0))));
+    await driveACar(page);
+    await page.evaluate(wearDown, 0);
+    await expect(badge(page)).toHaveText('500 WRECKED · FREE PATCH');
+    await expect(fixButton(page)).toHaveAccessibleName('Repair for free');
+
+    await fixButton(page).tap();
+    await expect.poll(() => page.evaluate(chassis)).toBeCloseTo(0.3, 2);
+    // The rest of the damage is still for sale, to whoever can pay.
+    await expect(fixButton(page)).toHaveAccessibleName('Repair for $45');
+  });
 });

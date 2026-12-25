@@ -1,4 +1,6 @@
+import type { RepairHint } from '../core/GameStore';
 import { resetVirtualInput, virtualInput, type VirtualAction } from '../core/VirtualInput';
+import { setStyle, setText } from './domPatch';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -42,6 +44,8 @@ export class TouchControlsOverlay {
   private readonly sprintBtn: HTMLButtonElement;
   private readonly enterBtn: HTMLButtonElement;
   private readonly useBtn: HTMLButtonElement;
+  private readonly repairBtn: HTMLButtonElement;
+  private readonly repairPriceEl: HTMLElement;
 
   private activeJoyPointerId: number | null = null;
   private joyOriginX = 0;
@@ -94,6 +98,14 @@ export class TouchControlsOverlay {
 
     // Right: Contextual Action Buttons
     const actions = el('div', 'touch-actions');
+    this.repairBtn = this.makeActionButton(
+      'touch-btn touch-btn--small touch-btn--repair',
+      'FIX',
+      'repair',
+    );
+    this.repairPriceEl = el('span', 'touch-btn-price');
+    this.repairBtn.append(this.repairPriceEl);
+    this.repairBtn.style.display = 'none';
     this.useBtn = this.makeActionButton('touch-btn touch-btn--small touch-btn--use', 'USE', 'interact');
     this.enterBtn = this.makeActionButton('touch-btn touch-btn--enter', 'CAR', 'enter');
     this.sprintBtn = this.makeHoldButton('touch-btn touch-btn--small', 'RUN', 'shift');
@@ -111,7 +123,8 @@ export class TouchControlsOverlay {
     );
 
     const topRow = el('div', 'touch-actions-row');
-    topRow.append(this.useBtn, this.sprintBtn, this.primaryActionBtn);
+    // FIX comes first: the rows are right-aligned, so the other buttons stay put when it appears.
+    topRow.append(this.repairBtn, this.useBtn, this.sprintBtn, this.primaryActionBtn);
     const bottomRow = el('div', 'touch-actions-row');
     bottomRow.append(this.enterBtn, this.spaceBtn);
     actions.append(topRow, bottomRow);
@@ -196,6 +209,7 @@ export class TouchControlsOverlay {
     mode: 'foot' | 'driving';
     canEnterCar: boolean;
     canInteract: boolean;
+    repair: RepairHint | null;
   }): void {
     if (this.isOpen !== opts.visible) {
       this.isOpen = opts.visible;
@@ -216,6 +230,24 @@ export class TouchControlsOverlay {
       opts.mode === 'driving' || opts.canEnterCar,
     );
     this.useBtn.classList.toggle('touch-btn--highlight', opts.canInteract);
+    this.syncRepair(opts.repair);
+  }
+
+  /** The FIX button shows up, with its price, only while a roadside repair is on offer. */
+  private syncRepair(repair: RepairHint | null): void {
+    setStyle(this.repairBtn, 'display', repair ? '' : 'none');
+    if (!repair) {
+      // Hidden under a finger, it may never hear the finger lift.
+      this.repairBtn.classList.toggle('touch-btn--pressed', false);
+      return;
+    }
+    setText(this.repairPriceEl, repair.cost > 0 ? `$${repair.cost}` : 'FREE');
+    this.repairBtn.classList.toggle('touch-btn--highlight', !repair.inProgress);
+    this.repairBtn.classList.toggle('touch-btn--busy', repair.inProgress);
+    const label = repair.cost > 0 ? `Repair for $${repair.cost}` : 'Repair for free';
+    if (this.repairBtn.getAttribute('aria-label') !== label) {
+      this.repairBtn.setAttribute('aria-label', label);
+    }
   }
 
   public destroy(): void {

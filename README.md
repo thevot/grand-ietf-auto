@@ -47,7 +47,7 @@
 | `` ` ``, `~` or `\` | Open Cheat Console (type `HELP`) |
 | `R` | Cycle Radio (`QUIC Radio`, `Legacy 56K`, `RFC FM`, `OFF`) |
 | `M` | Toggle Full Tactical City Map |
-| `H` / `Y` | Horn / Roadside repair (car stopped, $10–60) |
+| `H` / `Y` | Horn / Roadside repair (car stopped, $10–60; `FIX` button on touch screens) |
 | `ESC` | Pause Menu & Settings / Accessibility |
 
 Every key except `ESC` can be changed in **Settings → Keys**, two per action, and the on-screen hints follow your choice. `\` is the key left of `1` on Italian keyboards.

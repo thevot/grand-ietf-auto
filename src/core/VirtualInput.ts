@@ -1,4 +1,4 @@
-export type VirtualAction = 'enter' | 'interact' | 'space' | 'primary';
+export type VirtualAction = 'enter' | 'interact' | 'space' | 'primary' | 'repair';
 
 export interface VirtualInputState {
   up: boolean;

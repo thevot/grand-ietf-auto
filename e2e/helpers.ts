@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { CheatCode, GameEventName } from '../src/core/EventBus';
 import { GAME_CONFIG } from '../src/core/Config';
 import { createDefaultSaveData, type SaveData } from '../src/schemas/save';
@@ -77,6 +77,30 @@ export function distance(a: Point, b: Point): number {
 export async function waitFrames(page: Page, count = 3): Promise<void> {
   const from = await page.evaluate(() => window.__rfcDev!.game.loop.frame);
   await page.waitForFunction((target) => window.__rfcDev!.game.loop.frame >= target, from + count);
+}
+
+/** Why a button cannot be seen or clicked. Empty when it is fine. */
+export async function obstructions(button: Locator): Promise<string[]> {
+  return button.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return ['not rendered'];
+    const problems: string[] = [];
+    if (rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight) {
+      problems.push('partly off screen');
+    }
+    // Cards let clicks through, so a card drawn over the button only shows up as an overlap.
+    for (const card of document.querySelectorAll<HTMLElement>('#hud-root .hud-card')) {
+      const style = getComputedStyle(card);
+      if (card.contains(element) || style.visibility === 'hidden' || style.opacity === '0') continue;
+      const other = card.getBoundingClientRect();
+      const overlapX = Math.min(rect.right, other.right) - Math.max(rect.left, other.left);
+      const overlapY = Math.min(rect.bottom, other.bottom) - Math.max(rect.top, other.top);
+      if (overlapX > 1 && overlapY > 1) problems.push(`overlapped by ${card.className}`);
+    }
+    const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (!top || !element.contains(top)) problems.push('clicks land on something else');
+    return problems;
+  });
 }
 
 /** Stands the player next to a parked car and gets in. */

@@ -174,6 +174,8 @@ export class HudOverlay {
   private readonly muteBtn: HTMLButtonElement;
   private readonly keysCardEl: HTMLElement;
 
+  /** Phones and tablets have buttons on screen instead of keys (same query as in hud.css). */
+  private readonly touchScreen = window.matchMedia('(pointer: coarse)');
   private activeModal: ActiveModal = 'menu';
   private hasEnteredGame = false;
   private returnToMenuOnClose = false;
@@ -952,16 +954,18 @@ export class HudOverlay {
 
     const repair = snap.mode === 'driving' ? snap.roadsideRepair : null;
     const repairOffer = repair && repair.cost > 0 ? `REPAIR $${repair.cost}` : 'FREE PATCH';
+    // On a touch screen the FIX button does the job, so no key is named.
+    const repairKey = this.touchScreen.matches ? '' : withKeys('[{repair}] ');
     if (repair?.inProgress) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
       setText(this.driftBadgeEl, repair.cost > 0 ? `REPAIRING · $${repair.cost}` : 'REPAIRING · FREE');
     } else if (snap.mode === 'driving' && snap.integrity <= 0) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
-      const wrecked = repair ? withKeys(`500 WRECKED · [{repair}] ${repairOffer}`) : '500 WRECKED';
+      const wrecked = repair ? `500 WRECKED · ${repairKey}${repairOffer}` : '500 WRECKED';
       setText(this.driftBadgeEl, wrecked);
     } else if (repair) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
-      setText(this.driftBadgeEl, withKeys(`[{repair}] ${repairOffer}`));
+      setText(this.driftBadgeEl, `${repairKey}${repairOffer}`);
     } else if (snap.isSwimming) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
       setText(this.driftBadgeEl, 'SWIMMING');
@@ -1114,6 +1118,7 @@ export class HudOverlay {
       mode: snap.mode,
       canEnterCar: snap.nearbyVehicleSpec !== null,
       canInteract: snap.canInteract,
+      repair,
     });
 
     if (snap.promptText) {

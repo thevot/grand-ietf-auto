@@ -9,7 +9,7 @@ Existing saves carry over.
 ### Added
 - **Key remapping:** Settings → Keys gives every action two keys (`ESC` stays fixed) and the on-screen hints follow your choice. The cheat console also opens with `\`, the key left of `1` on Italian keyboards.
 - **Cheat codes:** `LOOPBACK`, `LEGACY`, `MAYHEM`, `RUNNINGCODE` and `NOHATS`.
-- **Roadside repair:** stop the car and press `Y` to repair it for $10–60, or get a free patch when you are broke.
+- **Roadside repair:** stop the car and press `Y` (on a touch screen, tap `FIX`) to repair it for $10–60, or get a free patch when you are broke.
 - **Horn:** passers-by step out of the way.
 - **Swimming:** staying in the water drains stamina first, then health.
 - **Browser tests:** Playwright drives the game in an installed Chrome, locally and in CI.

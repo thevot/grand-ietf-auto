@@ -73,6 +73,8 @@ export function bindControls(scene: Phaser.Scene, actions: ControlActions): Game
       actions.interact();
     } else if (action === 'space') {
       actions.jump();
+    } else if (action === 'repair') {
+      actions.repair();
     } else if (action === 'primary') {
       if (actions.isDriving()) {
         actions.honk();
