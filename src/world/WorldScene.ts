@@ -34,6 +34,7 @@ import { PlayerEntity } from './entities/PlayerEntity';
 import { VehicleEntity } from './entities/VehicleEntity';
 import { calculatePlayerVehicleHitDamage } from './FootPhysics';
 import { stepsForFrame } from './fixedStep';
+import { computeHeadingDrive, createHeadingDriveState } from './headingDrive';
 import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
 import { CheatEffects } from './scene/cheats';
@@ -117,6 +118,8 @@ export class WorldScene extends Phaser.Scene {
   private speedMilestoneFired = false;
   private swimRippleMs = 0;
   private carSurfBonusCooldownMs = 0;
+  /** Where the manoeuvre of the touch stick has got to. */
+  private headingDrive = createHeadingDriveState();
 
   constructor(services: WorldSceneServices) {
     super({ key: 'WorldScene' });
@@ -579,7 +582,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.activeVehicle) {
       const wrecked = this.activeVehicle.isWrecked();
       // No brake on a wreck: once it stops, braking would engage reverse and it would creep backwards.
-      const input: DriveInput = wrecked
+      let input: DriveInput = wrecked
         ? { throttle: 0, brake: 0, steer: 0, handbrake: false }
         : {
             throttle: up ? 1 : 0,
@@ -592,13 +595,38 @@ export class WorldScene extends Phaser.Scene {
       const surfaceSlipBoost = surface === 'sand' ? 1.07 : 1.0;
       const surfaceSpeedFactor = surface === 'sand' ? SAND_SPEED_FACTOR : 1;
       const speedFactor = surfaceSpeedFactor * this.cheatEffects.speedBoost;
+
+      // The touch stick shows where to go rather than standing in for the arrows, unless one is held.
+      const arrowHeld = (['up', 'down', 'left', 'right'] as const).some((key) => this.keys.isDown(key));
+      const stick = wrecked || arrowHeld || this.inputPaused ? null : virtualInput.stick;
+      if (stick) {
+        const body = this.activeVehicle.getBody();
+        const drive = computeHeadingDrive(this.headingDrive, {
+          stick,
+          x: this.activeVehicle.x,
+          y: this.activeVehicle.y,
+          vx: body.velocity.x,
+          vy: body.velocity.y,
+          angle: this.activeVehicle.rotation,
+          spec: this.activeVehicle.spec,
+          handbrake: input.handbrake,
+          airborne: this.activeVehicle.jumpState.airborne,
+          speedFactor,
+          dtMs,
+        });
+        this.headingDrive = drive.state;
+        input = drive.input;
+      } else {
+        this.headingDrive = createHeadingDriveState();
+      }
+
       const step = this.activeVehicle.step(input, dtMs, surfaceSlipBoost, speedFactor);
       // Dead engine brakes decisively to a halt instead of coasting forever at 0% WRECKED
       if (wrecked) {
         const b = this.activeVehicle.getBody();
         this.activeVehicle.sprite.setVelocity(b.velocity.x * 0.88, b.velocity.y * 0.88);
       }
-      this.activeVehicle.syncLights(true, down || this.keys.isDown('jump') || virtualInput.space);
+      this.activeVehicle.syncLights(true, input.brake > 0 || input.handbrake);
       currentSpeedKmh = wrecked
         ? Math.round(
             Math.hypot(
@@ -734,6 +762,7 @@ export class WorldScene extends Phaser.Scene {
         this.recordMetric('topSpeedKmh', currentSpeedKmh, 'NEW TOP SPEED', `${currentSpeedKmh} KM/H`);
       }
     } else {
+      this.headingDrive = createHeadingDriveState();
       // GTA 1 character-relative tank controls + SPACE jump & car-roof surfing!
       const turnInput = (right ? 1 : 0) - (left ? 1 : 0);
       const moveInput = (up ? 1 : 0) - (down ? 1 : 0);
