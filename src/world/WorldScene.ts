@@ -33,6 +33,7 @@ import {
 import { PlayerEntity } from './entities/PlayerEntity';
 import { VehicleEntity } from './entities/VehicleEntity';
 import { calculatePlayerVehicleHitDamage } from './FootPhysics';
+import { repairPhysicsClock, type PhysicsClock } from './physicsClock';
 import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
 import { CheatEffects } from './scene/cheats';
@@ -157,6 +158,11 @@ export class WorldScene extends Phaser.Scene {
     this.missionMarkers = new MissionMarkers(this);
     this.setupLivingSystems();
     setupCollisions(this);
+    // Before the physics step of each frame, which Matter runs on the scene's update event.
+    this.events.on(Phaser.Scenes.Events.PRE_UPDATE, () => {
+      const clock = this.matter.world.runner as unknown as PhysicsClock;
+      repairPhysicsClock(clock, this.game.loop.rawDelta);
+    });
     this.keys = bindControls(this, {
       isDriving: () => this.activeVehicle !== null,
       toggleVehicle: () => this.toggleVehicleEntry(),
