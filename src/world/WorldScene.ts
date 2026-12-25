@@ -40,6 +40,7 @@ import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
 import { buildCity } from './scene/city';
 import { setupCollisions } from './scene/collisions';
+import { bindControls, type ControlKeys } from './scene/controls';
 import { Effects } from './scene/effects';
 import { MissionMarkers, RfcBeacons } from './scene/markers';
 import {
@@ -105,22 +106,7 @@ export class WorldScene extends Phaser.Scene {
   private simulationPaused = false;
   effects!: Effects;
 
-  private keys!: {
-    w: Phaser.Input.Keyboard.Key;
-    a: Phaser.Input.Keyboard.Key;
-    s: Phaser.Input.Keyboard.Key;
-    d: Phaser.Input.Keyboard.Key;
-    space: Phaser.Input.Keyboard.Key;
-    shift: Phaser.Input.Keyboard.Key;
-    f: Phaser.Input.Keyboard.Key;
-    enter: Phaser.Input.Keyboard.Key;
-    e: Phaser.Input.Keyboard.Key;
-    h: Phaser.Input.Keyboard.Key;
-    q: Phaser.Input.Keyboard.Key;
-    r: Phaser.Input.Keyboard.Key;
-    y: Phaser.Input.Keyboard.Key;
-    cursors: Phaser.Types.Input.Keyboard.CursorKeys;
-  };
+  private keys!: ControlKeys;
 
   private accumulatorMs = 0;
   private camFocusX = RFC_CITY_LAYOUT.playerStart.x;
@@ -184,7 +170,16 @@ export class WorldScene extends Phaser.Scene {
     this.missionMarkers = new MissionMarkers(this);
     this.setupLivingSystems();
     setupCollisions(this);
-    this.setupControls();
+    this.keys = bindControls(this, {
+      isDriving: () => this.activeVehicle !== null,
+      toggleVehicle: () => this.toggleVehicleEntry(),
+      jump: () => this.jump(),
+      interact: () => this.handleWorldInteract(),
+      honk: () => this.honk(),
+      punch: () => this.performFootPunch(),
+      cycleRadio: () => this.cycleRadio(),
+      quickRepair: () => this.quickRepair(),
+    });
 
     this.camFocusX = this.player.x;
     this.camFocusY = this.player.y;
@@ -471,100 +466,41 @@ export class WorldScene extends Phaser.Scene {
     );
   }
 
-  private setupControls(): void {
-    const kb = this.input.keyboard!;
-    kb.addCapture([
-      Phaser.Input.Keyboard.KeyCodes.SPACE,
-      Phaser.Input.Keyboard.KeyCodes.ENTER,
-      Phaser.Input.Keyboard.KeyCodes.UP,
-      Phaser.Input.Keyboard.KeyCodes.DOWN,
-      Phaser.Input.Keyboard.KeyCodes.LEFT,
-      Phaser.Input.Keyboard.KeyCodes.RIGHT,
-    ]);
-    this.keys = {
-      w: kb.addKey(Phaser.Input.Keyboard.KeyCodes.W),
-      a: kb.addKey(Phaser.Input.Keyboard.KeyCodes.A),
-      s: kb.addKey(Phaser.Input.Keyboard.KeyCodes.S),
-      d: kb.addKey(Phaser.Input.Keyboard.KeyCodes.D),
-      space: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
-      shift: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT, false),
-      f: kb.addKey(Phaser.Input.Keyboard.KeyCodes.F),
-      enter: kb.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER),
-      e: kb.addKey(Phaser.Input.Keyboard.KeyCodes.E),
-      h: kb.addKey(Phaser.Input.Keyboard.KeyCodes.H),
-      q: kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q),
-      r: kb.addKey(Phaser.Input.Keyboard.KeyCodes.R),
-      y: kb.addKey(Phaser.Input.Keyboard.KeyCodes.Y),
-      cursors: kb.createCursorKeys(),
-    };
+  private jump(): void {
+    if (!this.activeVehicle && !this.inputPaused && this.bustedFreezeMs <= 0) {
+      if (this.player.tryJump()) {
+        this.services.audio.playFootJump();
+      }
+    }
+  }
 
-    this.keys.f.on('down', () => this.toggleVehicleEntry());
-    this.keys.enter.on('down', () => this.toggleVehicleEntry());
-    this.keys.space.on('down', () => {
-      if (!this.activeVehicle && !this.inputPaused && this.bustedFreezeMs <= 0) {
-        if (this.player.tryJump()) {
-          this.services.audio.playFootJump();
-        }
-      }
+  private honk(): void {
+    if (this.activeVehicle && !this.inputPaused && this.bustedFreezeMs <= 0 && this.koFreezeMs <= 0) {
+      this.services.audio.playHorn(this.activeVehicle.spec.enginePitch);
+      this.services.bus.emit('vehicle:horn', { vehicleId: this.activeVehicle.spec.id });
+      this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 26, 'HONK!', '#e7bf6d');
+      this.npcManager.honk(this.activeVehicle.x, this.activeVehicle.y, this.activeVehicle.rotation);
+    }
+  }
+
+  private cycleRadio(): void {
+    const station = this.services.radio.cycleStation();
+    this.services.bus.emit('toast:show', {
+      message: `📻 ${station.name} — ${this.services.radio.getCurrentTicker()}`,
     });
-    this.keys.e.on('down', () => this.handleWorldInteract());
-    const triggerHorn = () => {
-      if (this.activeVehicle && !this.inputPaused && this.bustedFreezeMs <= 0 && this.koFreezeMs <= 0) {
-        this.services.audio.playHorn(this.activeVehicle.spec.enginePitch);
-        this.services.bus.emit('vehicle:horn', { vehicleId: this.activeVehicle.spec.id });
-        this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 26, 'HONK!', '#e7bf6d');
-        this.npcManager.honk(this.activeVehicle.x, this.activeVehicle.y, this.activeVehicle.rotation);
-      }
-    };
-    this.keys.h.on('down', triggerHorn);
-    // Not CTRL: holding it while walking with W would close the browser tab.
-    this.keys.q.on('down', () => this.performFootPunch());
-    virtualInput.onAction = (action) => {
-      if (action === 'enter') {
-        this.toggleVehicleEntry();
-      } else if (action === 'interact') {
-        this.handleWorldInteract();
-      } else if (action === 'space') {
-        if (!this.activeVehicle && !this.inputPaused && this.bustedFreezeMs <= 0) {
-          if (this.player.tryJump()) {
-            this.services.audio.playFootJump();
-          }
-        }
-      } else if (action === 'primary') {
-        if (this.activeVehicle) {
-          triggerHorn();
-        } else {
-          this.performFootPunch();
-        }
-      }
-    };
-    // Left-click directly on the game canvas also punches while on foot
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.leftButtonDown() && !this.activeVehicle) {
-        this.performFootPunch();
-      }
+  }
+
+  private quickRepair(): void {
+    if (!this.activeVehicle) return;
+    const wasWrecked = this.activeVehicle.isWrecked();
+    this.activeVehicle.repair();
+    this.services.audio.playRepair();
+    this.services.bus.emit('vehicle:repaired', {
+      vehicleId: this.activeVehicle.spec.id,
+      integrity: this.activeVehicle.integrity,
+      fromWrecked: wasWrecked,
     });
-    // [R] cycles RFC City Radio (GDD §25)
-    this.keys.r.on('down', () => {
-      const station = this.services.radio.cycleStation();
-      this.services.bus.emit('toast:show', {
-        message: `📻 ${station.name} — ${this.services.radio.getCurrentTicker()}`,
-      });
-    });
-    // [Y] emergency quick repair (also works via 503 Garage or 200OK cheat)
-    this.keys.y.on('down', () => {
-      if (this.activeVehicle) {
-        const wasWrecked = this.activeVehicle.isWrecked();
-        this.activeVehicle.repair();
-        this.services.audio.playRepair();
-        this.services.bus.emit('vehicle:repaired', {
-          vehicleId: this.activeVehicle.spec.id,
-          integrity: this.activeVehicle.integrity,
-          fromWrecked: wasWrecked,
-        });
-        this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '200 OK · REPAIRED', '#69d18c');
-      }
-    });
+    this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '200 OK · REPAIRED', '#69d18c');
   }
 
   private handleWorldInteract(): void {
