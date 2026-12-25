@@ -1184,6 +1184,12 @@ body,
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.hud-settings-grid > * {
+  flex-shrink: 0;
 }
 
 .hud-setting-row {
@@ -1200,6 +1206,46 @@ body,
 .hud-setting-row--danger {
   border-color: rgba(239, 99, 99, 0.35);
   background: rgba(239, 99, 99, 0.06);
+}
+
+.hud-setting-row--keys {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.hud-keys-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Keeps its line even when empty, so the keys do not move under the pointer. */
+.hud-keys-status {
+  min-height: 16px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.hud-keys-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-keys-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 84px;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-keys-key {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hud-setting-label {

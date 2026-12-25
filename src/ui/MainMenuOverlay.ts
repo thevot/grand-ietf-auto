@@ -1,3 +1,4 @@
+import { withKeys } from '../core/keyBindings';
 import { pickMenuTip } from './tips';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -21,6 +22,7 @@ export interface MainMenuCallbacks {
 export class MainMenuOverlay {
   public readonly element: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
+  private readonly missionsBtn: HTMLButtonElement;
   private readonly aboutBtn: HTMLButtonElement;
   private readonly aboutBoxEl: HTMLElement;
   private readonly modeTagEl: HTMLElement;
@@ -71,9 +73,9 @@ export class MainMenuOverlay {
     dexBtn.type = 'button';
     dexBtn.addEventListener('click', () => callbacks.onOpenDex());
 
-    const missionsBtn = el('button', 'hud-btn', 'MISSIONS [J]');
-    missionsBtn.type = 'button';
-    missionsBtn.addEventListener('click', () => callbacks.onOpenMissions());
+    this.missionsBtn = el('button', 'hud-btn');
+    this.missionsBtn.type = 'button';
+    this.missionsBtn.addEventListener('click', () => callbacks.onOpenMissions());
 
     const settingsBtn = el('button', 'hud-btn', 'SETTINGS');
     settingsBtn.type = 'button';
@@ -87,7 +89,7 @@ export class MainMenuOverlay {
       this.aboutBtn.classList.toggle('hud-btn--active', this.aboutOpen);
     });
 
-    navRow.append(dexBtn, missionsBtn, settingsBtn, this.aboutBtn);
+    navRow.append(dexBtn, this.missionsBtn, settingsBtn, this.aboutBtn);
 
     this.aboutBoxEl = el('div', 'hud-menu-about');
     this.aboutBoxEl.style.display = 'none';
@@ -123,7 +125,7 @@ export class MainMenuOverlay {
       linksLine,
     );
 
-    this.tipEl = el('div', 'hud-menu-tip', `💡 ${pickMenuTip()}`);
+    this.tipEl = el('div', 'hud-menu-tip', withKeys(`💡 ${pickMenuTip()}`));
 
     const footer = el('div', 'hud-menu-footer');
     footer.append(
@@ -172,7 +174,8 @@ export class MainMenuOverlay {
       this.aboutOpen = false;
       this.aboutBoxEl.style.display = 'none';
       this.aboutBtn.classList.remove('hud-btn--active');
-      this.tipEl.textContent = `💡 ${pickMenuTip()}`;
+      this.missionsBtn.textContent = withKeys('MISSIONS [{missions}]');
+      this.tipEl.textContent = withKeys(`💡 ${pickMenuTip()}`);
       if (isPause || this.hasStartedOnce) {
         this.modeTagEl.textContent = 'PAUSED · RFC CITY';
         this.playBtn.textContent = '▶ RESUME RFC CITY';

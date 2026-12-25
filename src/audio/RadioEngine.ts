@@ -16,7 +16,7 @@ export const RADIO_STATIONS: readonly RadioStation[] = [
     bpm: 0,
     wave: 'sine',
     notesHz: [],
-    tickers: ['Press [R] to tune RFC City Radio'],
+    tickers: ['Press [{radio}] to tune RFC City Radio'],
   },
   {
     id: 'quic',

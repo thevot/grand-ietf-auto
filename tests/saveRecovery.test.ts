@@ -43,6 +43,25 @@ describe('reading a damaged save', () => {
     expect(new SaveSystem(storage).getLoadProblem()).toBeNull();
   });
 
+  it('drops only the bad key bindings', () => {
+    const save = createDefaultSaveData();
+    const { data } = readSave(
+      JSON.stringify({
+        ...progressed(),
+        settings: {
+          ...save.settings,
+          keyBindings: {
+            interact: [{ code: 84, label: 'T' }, { code: 'x', label: 'bad' }],
+            horn: 'H',
+          },
+        },
+      }),
+    );
+
+    expect(data.money).toBe(9999);
+    expect(data.settings.keyBindings).toEqual({ interact: [{ code: 84, label: 'T' }] });
+  });
+
   it('drops only the bad list items and map entries', () => {
     const { data, problem } = readSave(
       JSON.stringify({

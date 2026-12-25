@@ -104,7 +104,7 @@ export class RfcDexSystem {
       category: entry.category,
     });
     this.bus.emit('toast:show', {
-      message: `📘 RFC ${entry.number} DISCOVERED — ${entry.title} [TAB]`,
+      message: `📘 RFC ${entry.number} DISCOVERED — ${entry.title} [{dex}]`,
     });
     return true;
   }

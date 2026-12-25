@@ -16,12 +16,12 @@ export const MENU_TIPS: readonly string[] = [
   'The IPv6 address space is big enough to give every grain of sand its own address. Nobody will believe you.',
   '404: the street you are looking for could not be found. Check Downtown alleys.',
   'Handbrake plus throttle plus steering equals a powerslide. Drift points are chaos points.',
-  'Ringing phone booths hold new drafts. Answer them with [E].',
+  'Ringing phone booths hold new drafts. Answer them with [{interact}].',
   'The 503 Garage charges $50 to repair and respray your car, and repairs it for free if you cannot pay.',
-  'Stop the car and press Y for a roadside repair: $10 to $60, depending on the damage.',
+  'Stop the car and press {repair} for a roadside repair: $10 to $60, depending on the damage.',
   'Network Enforcement cannot arrest you at one star. Do not push your luck at two.',
   'Swimming is slow. Cars do not swim at all. Stay on the pier.',
-  'Hold SHIFT to run, but remember that stamina is a finite resource, like IPv4 addresses.',
+  'Hold {sprint} to run, but remember that stamina is a finite resource, like IPv4 addresses.',
 ];
 
 export function pickMenuTip(rng: () => number = Math.random): string {

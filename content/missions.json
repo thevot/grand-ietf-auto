@@ -54,7 +54,7 @@
         "id": "query-dns",
         "level": "MUST",
         "type": "interact_spot",
-        "label": "Query the DNS Kiosk in DNS Square [E]",
+        "label": "Query the DNS Kiosk in DNS Square [{interact}]",
         "target": "dns_kiosk",
         "waypoint": {
           "x": 2010,
@@ -85,7 +85,7 @@
         "id": "retro-phone",
         "level": "MAY",
         "type": "interact_spot",
-        "label": "Pick up a retro 56K Phone Booth [E]",
+        "label": "Pick up a retro 56K Phone Booth [{interact}]",
         "target": "phone_booth"
       }
     ],
@@ -119,7 +119,7 @@
         "id": "deliver-418",
         "level": "MUST",
         "type": "interact_spot",
-        "label": "Deliver redirected parcel to 418 Café [E]",
+        "label": "Deliver redirected parcel to 418 Café [{interact}]",
         "target": "cafe_418",
         "waypoint": {
           "x": 2330,
@@ -262,7 +262,7 @@
         "id": "align-dns",
         "level": "MUST",
         "type": "interact_spot",
-        "label": "Confirm naming format at DNS Kiosk [E]",
+        "label": "Confirm naming format at DNS Kiosk [{interact}]",
         "target": "dns_kiosk",
         "waypoint": {
           "x": 2010,
@@ -275,7 +275,7 @@
         "id": "align-cafe",
         "level": "MUST",
         "type": "interact_spot",
-        "label": "Resolve beverage objection at 418 Café [E]",
+        "label": "Resolve beverage objection at 418 Café [{interact}]",
         "target": "cafe_418",
         "waypoint": {
           "x": 2330,
@@ -288,7 +288,7 @@
         "id": "align-ietf",
         "level": "MUST",
         "type": "interact_spot",
-        "label": "Verify running code at IETF Centre Coffee Hub [E]",
+        "label": "Verify running code at IETF Centre Coffee Hub [{interact}]",
         "target": "coffee_machine",
         "waypoint": {
           "x": 3190,
@@ -331,7 +331,7 @@
         "id": "grab-coffee",
         "level": "MUST",
         "type": "interact_spot",
-        "label": "Brew fresh coffee at IETF Centre [E]",
+        "label": "Brew fresh coffee at IETF Centre [{interact}]",
         "target": "coffee_machine",
         "waypoint": {
           "x": 3190,
@@ -415,7 +415,7 @@
         "id": "chat-local",
         "level": "MAY",
         "type": "talk_npc",
-        "label": "Chat with any local citizen or engineer [E]"
+        "label": "Chat with any local citizen or engineer [{interact}]"
       }
     ],
     "reward": 280,
@@ -844,7 +844,7 @@
         "id": "ask-local",
         "level": "MAY",
         "type": "talk_npc",
-        "label": "Ask a local about the closure [E]"
+        "label": "Ask a local about the closure [{interact}]"
       }
     ],
     "reward": 360,
@@ -949,7 +949,7 @@
         "id": "hum",
         "level": "MUST",
         "type": "hum_at_waypoint",
-        "label": "Hold the horn [H] inside the ring for 5 seconds",
+        "label": "Hold the horn [{horn}] inside the ring for 5 seconds",
         "threshold": 5,
         "waypoint": {
           "x": 3190,
@@ -969,7 +969,7 @@
         "id": "hum-coffee",
         "level": "MAY",
         "type": "interact_spot",
-        "label": "Grab a coffee from the IETF machine [E]",
+        "label": "Grab a coffee from the IETF machine [{interact}]",
         "target": "coffee_machine"
       }
     ],

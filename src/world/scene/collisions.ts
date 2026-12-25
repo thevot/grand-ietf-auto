@@ -93,7 +93,7 @@ export function setupCollisions(scene: WorldScene): void {
                   vehicleName: hitVehicle.spec.name,
                 });
                 scene.services.bus.emit('toast:show', {
-                  message: '500 ENGINE FAILURE (0%) · PRESS [Y] TO REPAIR OR [F / ENTER] TO EXIT',
+                  message: '500 ENGINE FAILURE (0%) · PRESS [{repair}] TO REPAIR OR [{car+}] TO EXIT',
                 });
               }
             }

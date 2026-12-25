@@ -666,7 +666,7 @@ export class MissionEngine {
     this.bus.emit('toast:show', {
       message: adhoc
         ? `❌ JOB FAILED (${spec.title}): ${reason}`
-        : `❌ MISSION FAILED (${spec.title}): ${reason} — press [J] to RETRY`,
+        : `❌ MISSION FAILED (${spec.title}): ${reason} — press [{missions}] to RETRY`,
     });
   }
 

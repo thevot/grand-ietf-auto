@@ -3,6 +3,7 @@ import { RadioEngine } from './audio/RadioEngine';
 import { SynthAudio } from './audio/SynthAudio';
 import { EventBus } from './core/EventBus';
 import { GameStore } from './core/GameStore';
+import { applyKeyBindings } from './core/keyBindings';
 import { migrateControlScheme } from './core/settingsMigration';
 import { applyDevFixtureFromUrl } from './dev/fixtures';
 import { installDevTestHook } from './dev/testHook';
@@ -41,6 +42,14 @@ function bootstrap(): void {
   if (controlMigration.changed) save.save(controlMigration.data);
   const initialSave = save.getData();
   const store = new GameStore(initialSave.money, initialSave.records, initialSave.settings);
+  // Subscribed before the HUD and the world exist, so they always see the keys in use.
+  let keyOverrides = initialSave.settings.keyBindings;
+  applyKeyBindings(keyOverrides);
+  store.subscribe((snap) => {
+    if (snap.settings.keyBindings === keyOverrides) return;
+    keyOverrides = snap.settings.keyBindings;
+    applyKeyBindings(keyOverrides);
+  });
   const audio = new SynthAudio(initialSave.settings.muted, initialSave.settings.sfxVolume);
   const radio = new RadioEngine(bus, initialSave.settings.muted, initialSave.settings.radioVolume);
 

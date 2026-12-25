@@ -1,3 +1,4 @@
+import { withKeys } from '../core/keyBindings';
 import type { CheatEngine } from '../systems/CheatEngine';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -17,6 +18,7 @@ export class CheatConsoleModal {
   private readonly onClose: () => void;
   private readonly logEl: HTMLElement;
   private readonly inputEl: HTMLInputElement;
+  private closeBtn!: HTMLButtonElement;
 
   constructor(cheats: CheatEngine, onClose: () => void) {
     this.cheats = cheats;
@@ -29,10 +31,10 @@ export class CheatConsoleModal {
     header.append(
       el('span', 'hud-title', 'RFC CITY TERMINAL — CHEAT CONSOLE'),
       (() => {
-        const closeBtn = el('button', 'hud-btn', 'CLOSE [` / ESC]');
-        closeBtn.type = 'button';
-        closeBtn.addEventListener('click', () => this.onClose());
-        return closeBtn;
+        this.closeBtn = el('button', 'hud-btn');
+        this.closeBtn.type = 'button';
+        this.closeBtn.addEventListener('click', () => this.onClose());
+        return this.closeBtn;
       })(),
     );
 
@@ -70,6 +72,7 @@ export class CheatConsoleModal {
   setOpen(open: boolean): void {
     this.element.classList.toggle('hud-modal--open', open);
     if (open) {
+      this.closeBtn.textContent = withKeys('CLOSE [{console} / ESC]');
       window.setTimeout(() => this.inputEl.focus(), 20);
     } else {
       this.inputEl.blur();

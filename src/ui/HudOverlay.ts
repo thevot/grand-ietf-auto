@@ -2,6 +2,13 @@ import type { RadioEngine } from '../audio/RadioEngine';
 import type { SynthAudio } from '../audio/SynthAudio';
 import type { EventBus } from '../core/EventBus';
 import type { GameStore, HudSnapshot } from '../core/GameStore';
+import {
+  actionForEvent,
+  bindingsVersion,
+  keysFor,
+  withKeys,
+  type KeyAction,
+} from '../core/keyBindings';
 import type { SaveSystem } from '../core/SaveSystem';
 import { describeSaveProblem } from '../core/saveRecovery';
 import type { VehicleSpec } from '../schemas/vehicle';
@@ -33,6 +40,29 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+/** "↑/↓ (W/S)": the first keys of two opposite actions, then their second ones. */
+function pairOfKeys(a: KeyAction, b: KeyAction): string {
+  const [first, second] = [0, 1].map((slot) => {
+    const labels = [keysFor(a)[slot]?.label, keysFor(b)[slot]?.label].filter(Boolean);
+    return labels.join('/');
+  });
+  return second ? `${first} (${second})` : (first ?? '');
+}
+
+/** "WASD / ARROWS" for the screen-relative controls. */
+function eightWayKeys(): string {
+  return [1, 0]
+    .map((slot) => {
+      const labels = (['up', 'left', 'down', 'right'] as const)
+        .map((action) => keysFor(action)[slot]?.label)
+        .filter((label) => label !== undefined);
+      if (labels.join('') === '↑←↓→') return 'ARROWS';
+      return labels.join(labels.every((label) => label.length === 1) ? '' : ' ');
+    })
+    .filter(Boolean)
+    .join(' / ');
 }
 
 export interface HudOverlayDeps {
@@ -148,6 +178,8 @@ export class HudOverlay {
   private hasEnteredGame = false;
   private returnToMenuOnClose = false;
   private lastKeysLegendMode = '';
+  private keyHintsVersion = -1;
+  private mapCloseBtn!: HTMLButtonElement;
   private unsubscribeStore: (() => void) | null = null;
   private unsubscribeToast: (() => void) | null = null;
   private unsubscribeBusted: (() => void) | null = null;
@@ -294,14 +326,14 @@ export class HudOverlay {
       this.menuBtn.blur();
     });
 
-    this.missionsBtn = el('button', 'hud-btn', 'MISSIONS [J]');
+    this.missionsBtn = el('button', 'hud-btn', 'MISSIONS');
     this.missionsBtn.type = 'button';
     this.missionsBtn.addEventListener('click', () => {
       this.toggleModal('missions');
       this.missionsBtn.blur();
     });
 
-    this.dexBtn = el('button', 'hud-btn', 'RFC DEX [TAB]');
+    this.dexBtn = el('button', 'hud-btn', 'RFC DEX');
     this.dexBtn.type = 'button';
     this.dexBtn.addEventListener('click', () => {
       this.toggleModal('dex');
@@ -310,14 +342,13 @@ export class HudOverlay {
 
     this.consoleBtn = el('button', 'hud-btn', '~');
     this.consoleBtn.type = 'button';
-    this.consoleBtn.title = 'Developer Console [`]';
     this.consoleBtn.setAttribute('aria-label', 'Cheat console');
     this.consoleBtn.addEventListener('click', () => {
       this.toggleModal('console');
       this.consoleBtn.blur();
     });
 
-    this.mapBtn = el('button', 'hud-btn', 'MAP [M]');
+    this.mapBtn = el('button', 'hud-btn', 'MAP');
     this.mapBtn.type = 'button';
     this.mapBtn.addEventListener('click', () => {
       this.toggleModal('map');
@@ -385,7 +416,7 @@ export class HudOverlay {
     const bottomRow = el('div', 'hud-row hud-row--bottom');
 
     const leftBottomWrap = el('div', 'hud-bottom-left');
-    this.radioBarEl = el('button', 'hud-card hud-radio-bar', '📻 RADIO OFF · Press [R] to tune');
+    this.radioBarEl = el('button', 'hud-card hud-radio-bar', '📻 RADIO OFF');
     this.radioBarEl.type = 'button';
     this.radioBarEl.addEventListener('click', () => {
       this.deps.audio.unlock();
@@ -409,7 +440,6 @@ export class HudOverlay {
     this.gpsBarEl = el('div', 'hud-gps-bar', '');
     this.gpsBarEl.style.display = 'none';
     this.minimapCardEl.append(this.minimapCanvas, this.gpsBarEl);
-    this.minimapCardEl.title = 'Click or press M for full RFC City map';
     this.minimapCardEl.addEventListener('click', () => this.toggleModal('map'));
 
     rightBottomWrap.append(recordsCard, this.minimapCardEl);
@@ -422,10 +452,10 @@ export class HudOverlay {
     mapHeader.append(
       el('span', 'hud-title', 'RFC CITY — TACTICAL MAP (5200×3900 · 10 ZONES)'),
       (() => {
-        const closeBtn = el('button', 'hud-btn', 'CLOSE [M / ESC]');
-        closeBtn.type = 'button';
-        closeBtn.addEventListener('click', () => this.setActiveModal('none'));
-        return closeBtn;
+        this.mapCloseBtn = el('button', 'hud-btn');
+        this.mapCloseBtn.type = 'button';
+        this.mapCloseBtn.addEventListener('click', () => this.setActiveModal('none'));
+        return this.mapCloseBtn;
       })(),
     );
     this.fullMapCanvas = el('canvas', 'hud-map-full');
@@ -561,6 +591,7 @@ export class HudOverlay {
     this.mainMenuOverlay.focusPrimary();
 
     this.onKeyDown = (e: KeyboardEvent) => {
+      const action = actionForEvent(e);
       const inInput =
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement;
@@ -593,34 +624,36 @@ export class HudOverlay {
         }
       }
 
-      if (e.key === '`' || e.key === '~') {
+      // In a window, Tab cycles through its controls, whatever it does in play.
+      const dialog = e.key === 'Tab' ? this.dialogFor(this.activeModal) : null;
+      if (dialog) {
+        trapTab(dialog, e);
+        return;
+      }
+
+      if (action === 'console') {
+        // AltGr is how some layouts type the console key; Ctrl or Command alone are shortcuts.
+        const shortcut = e.metaKey || (e.ctrlKey && !e.altKey);
+        // While typing, only a symbol closes the console: letters, digits and spaces are text.
+        if (shortcut || (inInput && !/^[^\p{L}\p{N}\s]$/u.test(e.key))) return;
         e.preventDefault();
         this.toggleModal('console');
         return;
       }
 
-      if (e.key === 'Tab') {
-        // In a window, Tab cycles through its controls; in play it opens the Dex.
-        const dialog = this.dialogFor(this.activeModal);
-        if (dialog) {
-          trapTab(dialog, e);
-        } else {
-          e.preventDefault();
-          this.toggleModal('dex');
-        }
-        return;
-      }
-
-      if (!inInput && (e.key === 'm' || e.key === 'M')) {
-        this.toggleModal('map');
-      } else if (!inInput && (e.key === 'j' || e.key === 'J')) {
-        this.toggleModal('missions');
+      if (inInput || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (action === 'dex' || action === 'map' || action === 'missions') {
+        e.preventDefault();
+        this.toggleModal(action);
       }
     };
     window.addEventListener('keydown', this.onKeyDown);
 
     this.unsubscribeStore = deps.store.subscribe((snap) => this.render(snap));
-    this.unsubscribeToast = deps.bus.on('toast:show', ({ message }) => this.showToast(message));
+    // Messages name keys as {action}; the current key names are filled in when they are shown.
+    this.unsubscribeToast = deps.bus.on('toast:show', ({ message }) =>
+      this.showToast(withKeys(message)),
+    );
     this.unsubscribeBusted = deps.bus.on('wanted:busted', ({ fine }) => {
       this.setActiveModal('none');
       this.bustedTitleEl.textContent = 'NON-COMPLIANT';
@@ -638,7 +671,7 @@ export class HudOverlay {
       this.setActiveModal('shop');
     });
     this.unsubscribePager = deps.bus.on('dispatcher:say', ({ text, kind }) =>
-      this.showPager(text, kind),
+      this.showPager(withKeys(text), kind),
     );
     this.unsubscribeKo = deps.bus.on('player:ko', ({ fine, cause }) => {
       this.setActiveModal('none');
@@ -772,50 +805,40 @@ export class HudOverlay {
     if (this.lastKeysLegendMode === modeKey) return;
     this.lastKeysLegendMode = modeKey;
 
-    const keyBindings: readonly [string, string][] =
+    const windows: [string, string][] = [
+      ['{missions}', 'Missions'],
+      ['{dex}', 'RFC Dex'],
+      ['{map}', 'Map'],
+    ];
+    const onFoot: [string, string][] = [
+      ['{sprint}', 'Run'],
+      ['{jump}', 'Jump'],
+      ['{punch} / CLICK', 'Punch'],
+      ['{car+}', 'Car'],
+      ['{interact}', 'Interact'],
+      ...windows,
+    ];
+    const legend: [string, string][] =
       mode === 'driving'
         ? [
-            ['↑/↓ (W/S)', 'Gas/Rev'],
-            ['←/→ (A/D)', 'Steer'],
-            ['SPACE', 'Handbrake'],
-            ['H', 'Horn'],
-            ['F / ENTER', 'Exit'],
-            ['E', 'Garage'],
-            ['Y', 'Repair'],
-            ['R', 'Radio'],
-            ['J', 'Missions'],
-            ['TAB', 'RFC Dex'],
-            ['M', 'Map'],
+            [pairOfKeys('up', 'down'), 'Gas/Rev'],
+            [pairOfKeys('left', 'right'), 'Steer'],
+            ['{jump}', 'Handbrake'],
+            ['{horn}', 'Horn'],
+            ['{car+}', 'Exit'],
+            ['{interact}', 'Garage'],
+            ['{repair}', 'Repair'],
+            ['{radio}', 'Radio'],
+            ...windows,
           ]
         : onFootControlMode === 'screen'
-          ? [
-              ['WASD / ARROWS', 'Move (8-Way)'],
-              ['SHIFT', 'Run'],
-              ['SPACE', 'Jump'],
-              ['Q / CLICK', 'Punch'],
-              ['F / ENTER', 'Car'],
-              ['E', 'Interact'],
-              ['J', 'Missions'],
-              ['TAB', 'RFC Dex'],
-              ['M', 'Map'],
-            ]
-          : [
-              ['↑/↓ (W/S)', 'Move'],
-              ['←/→ (A/D)', 'Turn'],
-              ['SHIFT', 'Run'],
-              ['SPACE', 'Jump'],
-              ['Q / CLICK', 'Punch'],
-              ['F / ENTER', 'Car'],
-              ['E', 'Interact'],
-              ['J', 'Missions'],
-              ['TAB', 'RFC Dex'],
-              ['M', 'Map'],
-            ];
+          ? [[eightWayKeys(), 'Move (8-Way)'], ...onFoot]
+          : [[pairOfKeys('up', 'down'), 'Move'], [pairOfKeys('left', 'right'), 'Turn'], ...onFoot];
 
     this.keysCardEl.replaceChildren();
-    for (const [k, label] of keyBindings) {
+    for (const [keys, label] of legend) {
       const item = el('span');
-      item.append(el('span', 'hud-key', k), document.createTextNode(label));
+      item.append(el('span', 'hud-key', withKeys(keys)), document.createTextNode(label));
       this.keysCardEl.append(item);
     }
   }
@@ -856,7 +879,21 @@ export class HudOverlay {
     }
   }
 
+  /** Rewrites the key names on screen after the keys were changed. */
+  private refreshKeyHints(): void {
+    this.consoleBtn.title = withKeys('Developer Console [{console}]');
+    setText(this.mapBtn, withKeys('MAP [{map}]'));
+    setText(this.mapCloseBtn, withKeys('CLOSE [{map} / ESC]'));
+    this.minimapCardEl.title = withKeys('Click or press {map} for full RFC City map');
+    this.lastKeysLegendMode = '';
+    this.objectivesKey = '';
+  }
+
   private render(snap: HudSnapshot): void {
+    if (this.keyHintsVersion !== bindingsVersion()) {
+      this.keyHintsVersion = bindingsVersion();
+      this.refreshKeyHints();
+    }
     setText(this.zoneTitleEl, snap.zoneName);
     setText(this.rankEl, snap.rankLabel);
 
@@ -920,10 +957,11 @@ export class HudOverlay {
       setText(this.driftBadgeEl, repair.cost > 0 ? `REPAIRING · $${repair.cost}` : 'REPAIRING · FREE');
     } else if (snap.mode === 'driving' && snap.integrity <= 0) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
-      setText(this.driftBadgeEl, repair ? `500 WRECKED · [Y] ${repairOffer}` : '500 WRECKED');
+      const wrecked = repair ? withKeys(`500 WRECKED · [{repair}] ${repairOffer}`) : '500 WRECKED';
+      setText(this.driftBadgeEl, wrecked);
     } else if (repair) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
-      setText(this.driftBadgeEl, `[Y] ${repairOffer}`);
+      setText(this.driftBadgeEl, withKeys(`[{repair}] ${repairOffer}`));
     } else if (snap.isSwimming) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
       setText(this.driftBadgeEl, 'SWIMMING');
@@ -949,12 +987,14 @@ export class HudOverlay {
       setStyle(this.driftBadgeEl, 'display', 'none');
     }
 
-    setText(this.dexBtn, `RFC DEX ${snap.rfcsDiscovered}/${snap.rfcsTotal} [TAB]`);
+    setText(this.dexBtn, withKeys(`RFC DEX ${snap.rfcsDiscovered}/${snap.rfcsTotal} [{dex}]`));
     setText(
       this.missionsBtn,
-      snap.activeMission
-        ? `DRAFT ACTIVE [J]`
-        : `MISSIONS ${snap.missionsCompletedCount}/${snap.missionsTotalCount} [J]`,
+      withKeys(
+        snap.activeMission
+          ? 'DRAFT ACTIVE [{missions}]'
+          : `MISSIONS ${snap.missionsCompletedCount}/${snap.missionsTotalCount} [{missions}]`,
+      ),
     );
 
     // Render active Internet-Draft card ONLY when a mission is active!
@@ -972,7 +1012,7 @@ export class HudOverlay {
           const mark = obj.status === 'completed' ? '✓' : obj.status === 'violated' ? '✕' : '○';
           row.append(
             el('span', `hud-bcp-pill hud-bcp-pill--${obj.spec.level.toLowerCase()}`, obj.spec.level),
-            el('span', 'hud-draft-obj-label', `${mark} ${obj.spec.label}`),
+            el('span', 'hud-draft-obj-label', `${mark} ${withKeys(obj.spec.label)}`),
           );
           this.activeMissionObjEl.append(row);
         }
@@ -1067,13 +1107,13 @@ export class HudOverlay {
     }
 
     // Radio Ticker
-    setText(this.radioBarEl, `📻 ${snap.radioStationName} · ${snap.radioTicker}`);
+    setText(this.radioBarEl, withKeys(`📻 ${snap.radioStationName} · ${snap.radioTicker}`));
 
     this.touchControls.sync({
       visible: this.activeModal === 'none',
       mode: snap.mode,
       canEnterCar: snap.nearbyVehicleSpec !== null,
-      canInteract: snap.promptText !== null && snap.promptText.includes('[E]'),
+      canInteract: snap.canInteract,
     });
 
     if (snap.promptText) {

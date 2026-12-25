@@ -75,6 +75,8 @@ export interface HudSnapshot {
   /** Standards Track rank + progress, e.g. "WG DRAFT · 220/400 SP". */
   rankLabel: string;
   promptText: string | null;
+  /** Whether the prompt is for something the interact key would do (lights up the touch button). */
+  canInteract: boolean;
   fps: number;
   playerX: number;
   playerY: number;
@@ -129,7 +131,7 @@ export class GameStore {
       achievementsUnlocked: 0,
       achievementsTotal: 15,
       radioStationName: 'RADIO OFF',
-      radioTicker: 'Press [R] to tune RFC City Radio',
+      radioTicker: 'Press [{radio}] to tune RFC City Radio',
       cheatsUsed: false,
       retroTerminalMode: false,
       activeMission: null,
@@ -138,6 +140,7 @@ export class GameStore {
       missionsTotalCount: 8,
       rankLabel: 'INDIVIDUAL DRAFT',
       promptText: null,
+      canInteract: false,
       fps: 60,
       playerX: 645,
       playerY: 760,

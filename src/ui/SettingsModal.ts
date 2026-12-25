@@ -2,6 +2,16 @@ import type { RadioEngine } from '../audio/RadioEngine';
 import type { SynthAudio } from '../audio/SynthAudio';
 import type { EventBus } from '../core/EventBus';
 import type { GameStore } from '../core/GameStore';
+import {
+  describeKey,
+  effectiveBindings,
+  isReservedKey,
+  KEY_ACTIONS,
+  KEYS_PER_ACTION,
+  keysFor,
+  rebind,
+  type KeyAction,
+} from '../core/keyBindings';
 import type { SaveSystem } from '../core/SaveSystem';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -37,6 +47,11 @@ export class SettingsModal {
   private readonly controlToggleBtn: HTMLButtonElement;
   private readonly resetBtn: HTMLButtonElement;
   private resetArmed = false;
+  private readonly keyButtons: { action: KeyAction; slot: number; button: HTMLButtonElement }[] = [];
+  private readonly keyStatusEl: HTMLElement;
+  /** The key slot waiting for the next key press. */
+  private capture: { action: KeyAction; slot: number; button: HTMLButtonElement } | null = null;
+  private readonly onCaptureKey = (event: KeyboardEvent) => this.takeKey(event);
 
   constructor(deps: SettingsModalDeps) {
     this.deps = deps;
@@ -140,7 +155,7 @@ export class SettingsModal {
         const wrap = el('div');
         wrap.append(
           el('div', 'hud-setting-label', 'On-Foot Controls'),
-          el('div', 'hud-subtitle', 'GTA 1 Tank (←/→ turn) or Screen-Relative'),
+          el('div', 'hud-subtitle', 'GTA 1 Tank (left/right turn) or Screen-Relative'),
         );
         return wrap;
       })(),
@@ -155,6 +170,43 @@ export class SettingsModal {
       });
     });
     ctrlRow.append(this.controlToggleBtn);
+
+    // Which keys do what
+    const keysRow = el('div', 'hud-setting-row hud-setting-row--keys');
+    const keysHeading = el('div', 'hud-keys-heading');
+    const keysTitle = el('div');
+    keysTitle.append(
+      el('div', 'hud-setting-label', 'Keys'),
+      el('div', 'hud-subtitle', 'Click a key, then press the new one. Esc cancels.'),
+    );
+    const restoreKeysBtn = el('button', 'hud-btn', 'RESTORE DEFAULTS');
+    restoreKeysBtn.type = 'button';
+    restoreKeysBtn.addEventListener('click', () => {
+      this.stopCapture();
+      this.persistSettings((s) => {
+        delete s.keyBindings;
+      });
+      this.keyStatusEl.textContent = 'Default keys restored.';
+    });
+    keysHeading.append(keysTitle, restoreKeysBtn);
+
+    this.keyStatusEl = el('div', 'hud-keys-status');
+    this.keyStatusEl.setAttribute('role', 'status');
+
+    const keysList = el('div', 'hud-keys-list');
+    for (const { id, label } of KEY_ACTIONS) {
+      const item = el('div', 'hud-keys-item');
+      item.append(el('span', 'hud-setting-label', label));
+      for (let slot = 0; slot < KEYS_PER_ACTION; slot++) {
+        const button = el('button', 'hud-btn hud-keys-key');
+        button.type = 'button';
+        button.addEventListener('click', () => this.startCapture(id, slot, button));
+        this.keyButtons.push({ action: id, slot, button });
+        item.append(button);
+      }
+      keysList.append(item);
+    }
+    keysRow.append(keysHeading, this.keyStatusEl, keysList);
 
     // Danger zone: two-step Reset Save Data
     const resetRow = el('div', 'hud-setting-row hud-setting-row--danger');
@@ -183,8 +235,12 @@ export class SettingsModal {
     });
     resetRow.append(this.resetBtn);
 
-    grid.append(sfxRow, radioRow, muteRow, motionRow, ctrlRow, resetRow);
+    grid.append(sfxRow, radioRow, muteRow, motionRow, ctrlRow, keysRow, resetRow);
     box.append(header, grid);
+    // Clicking anywhere else gives up waiting for a key.
+    box.addEventListener('click', (event) => {
+      if (this.capture && event.target !== this.capture.button) this.stopCapture();
+    });
     this.element.append(box);
   }
 
@@ -193,7 +249,76 @@ export class SettingsModal {
     if (open) {
       this.resetArmed = false;
       this.resetBtn.textContent = 'RESET PROGRESS';
+      this.keyStatusEl.textContent = '';
       this.syncUI();
+    } else {
+      this.stopCapture();
+    }
+  }
+
+  private startCapture(action: KeyAction, slot: number, button: HTMLButtonElement): void {
+    this.stopCapture();
+    this.capture = { action, slot, button };
+    button.textContent = 'PRESS…';
+    button.classList.add('hud-btn--active');
+    this.keyStatusEl.textContent = `Press a key for "${actionLabel(action)}".`;
+    // Capture phase: it must get the key before the game and the window shortcuts do.
+    window.addEventListener('keydown', this.onCaptureKey, true);
+  }
+
+  private stopCapture(): void {
+    if (!this.capture) return;
+    window.removeEventListener('keydown', this.onCaptureKey, true);
+    this.capture = null;
+    this.keyStatusEl.textContent = '';
+    this.syncKeys();
+  }
+
+  private takeKey(event: KeyboardEvent): void {
+    if (!this.capture) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat) return;
+    if (event.key === 'Escape') {
+      this.stopCapture();
+      return;
+    }
+    if (isReservedKey(event.keyCode) || event.ctrlKey || event.altKey || event.metaKey) {
+      this.keyStatusEl.textContent = 'That key is reserved. Press another one, or Esc to cancel.';
+      return;
+    }
+
+    const { action, slot } = this.capture;
+    const pressed = describeKey(event.keyCode, event.key);
+    const saved = this.deps.save.getData().settings.keyBindings ?? {};
+    const next = rebind(saved, action, slot, pressed);
+    const before = effectiveBindings(saved);
+    const after = effectiveBindings(next);
+    // Whoever had the key before now has something else, or one key less.
+    const other = KEY_ACTIONS.find(
+      ({ id }) => id !== action && JSON.stringify(before[id]) !== JSON.stringify(after[id]),
+    );
+    this.stopCapture();
+    this.persistSettings((s) => {
+      if (Object.keys(next).length > 0) s.keyBindings = next;
+      else delete s.keyBindings;
+    });
+    const taken = after[action][slot]?.label ?? pressed.label;
+    const theirs = other ? after[other.id].map((k) => k.label).join(' / ') || 'no key' : '';
+    this.keyStatusEl.textContent =
+      `${taken} now does "${actionLabel(action)}".` +
+      (other ? ` "${other.label}" now has ${theirs}.` : '');
+  }
+
+  private syncKeys(): void {
+    for (const { action, slot, button } of this.keyButtons) {
+      const label = keysFor(action)[slot]?.label;
+      button.textContent = label ?? '—';
+      button.classList.remove('hud-btn--active');
+      button.setAttribute(
+        'aria-label',
+        `${actionLabel(action)}, key ${slot + 1}: ${label ?? 'none'}. Change`,
+      );
     }
   }
 
@@ -224,5 +349,10 @@ export class SettingsModal {
     this.controlToggleBtn.textContent =
       s.onFootControlMode === 'tank' ? 'GTA 1 TANK' : 'SCREEN-RELATIVE';
     this.controlToggleBtn.classList.toggle('hud-btn--active', s.onFootControlMode === 'tank');
+    this.syncKeys();
   }
+}
+
+function actionLabel(action: KeyAction): string {
+  return KEY_ACTIONS.find(({ id }) => id === action)!.label;
 }

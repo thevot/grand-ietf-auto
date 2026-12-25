@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withKeys } from '../src/core/keyBindings';
 import { GAME_CONFIG } from '../src/core/Config';
 import { EventBus } from '../src/core/EventBus';
 import { SaveSystem, type StorageLike } from '../src/core/SaveSystem';
@@ -200,7 +201,7 @@ describe('Phase 1: Dispatcher Robustness pager', () => {
     expect(said).toHaveLength(1);
     dispatcher.step(600, playing);
     expect(said).toHaveLength(2);
-    expect(said[1]!.text).toContain('SPACE is the handbrake');
+    expect(withKeys(said[1]!.text)).toContain('SPACE is the handbrake');
     dispatcher.step(6600, playing);
     expect(said).toHaveLength(3);
     expect(said[2]!.text).toContain('MUST');

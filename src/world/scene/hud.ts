@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../../core/Config';
+import { withKeys } from '../../core/keyBindings';
 import type { WantedSystem } from '../../systems/WantedSystem';
 import { spotWorksFromVehicle, type DistrictZone } from '../CityMap';
 import type { VehicleEntity } from '../entities/VehicleEntity';
@@ -34,20 +35,24 @@ export function publishHud(scene: WorldScene, frame: HudFrame): void {
     ? null
     : scene.npcManager.findNearestNpc(px, py, GAME_CONFIG.INTERACT_RADIUS);
 
-  let promptText: string | null = null;
+  let prompt: string | null = null;
+  let canInteract = false;
   if (safeNearbyVehicle) {
     const verb = safeNearbyVehicle.isTrafficControlled ? 'HIJACK' : 'DRIVE';
-    promptText = `[F / ENTER] ${verb} ${safeNearbyVehicle.spec.name.toUpperCase()}`;
+    prompt = `[{car+}] ${verb} ${safeNearbyVehicle.spec.name.toUpperCase()}`;
   } else if (nearbySpot && (!scene.activeVehicle || spotWorksFromVehicle(nearbySpot.kind))) {
-    promptText =
+    prompt =
       nearbySpot.kind === 'garage_503' && scene.activeVehicle
-        ? '[E] 503 GARAGE: REPAIR & $50 RESPRAY (DROPS WANTED)'
+        ? '[{interact}] 503 GARAGE: REPAIR & $50 RESPRAY (DROPS WANTED)'
         : nearbySpot.kind === 'phone_booth' && scene.interactions.phoneOffer(nearbySpot)
-          ? '[E] ☎ ANSWER THE RINGING PHONE'
+          ? '[{interact}] ☎ ANSWER THE RINGING PHONE'
           : nearbySpot.prompt;
+    canInteract = true;
   } else if (nearbyNpc) {
-    promptText = `[E] TALK TO ${nearbyNpc.archetype.toUpperCase()}`;
+    prompt = `[{interact}] TALK TO ${nearbyNpc.archetype.toUpperCase()}`;
+    canInteract = true;
   }
+  const promptText = prompt === null ? null : withKeys(prompt);
 
   const vehicleDots = allVehicles.map((v) => ({
     x: v.x,
@@ -99,6 +104,7 @@ export function publishHud(scene: WorldScene, frame: HudFrame): void {
         }
       : null,
     promptText,
+    canInteract,
     missionLive: scene.services.missions.getLiveStatus(),
     rankLabel: scene.services.progression.getRankLabel(),
     fps: Math.round(scene.game.loop.actualFps),

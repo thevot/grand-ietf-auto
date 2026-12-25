@@ -99,7 +99,11 @@ function salvage(schema: z.ZodTypeAny, input: unknown, path: string, lost: strin
   if (whole.success) return whole.data;
 
   const inner: z.ZodTypeAny =
-    schema instanceof z.ZodDefault ? (schema.removeDefault() as z.ZodTypeAny) : schema;
+    schema instanceof z.ZodDefault
+      ? (schema.removeDefault() as z.ZodTypeAny)
+      : schema instanceof z.ZodOptional
+        ? (schema.unwrap() as z.ZodTypeAny)
+        : schema;
 
   if (inner instanceof z.ZodObject && isPlainObject(input)) {
     const shape = inner.shape as Record<string, z.ZodTypeAny>;

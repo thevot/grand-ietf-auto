@@ -1,3 +1,4 @@
+import { withKeys } from '../core/keyBindings';
 import type { MissionEngine, MissionStartContext } from '../systems/MissionEngine';
 import type { ProgressionSystem } from '../systems/ProgressionSystem';
 import { keepFocus } from './dialog';
@@ -24,6 +25,7 @@ export class MissionBoardModal {
   private selectedMissionId: string;
   private readonly bodyEl: HTMLElement;
   private readonly headerTitleEl: HTMLElement;
+  private readonly closeBtn: HTMLButtonElement;
   private readonly onKeyDown: (e: KeyboardEvent) => void;
 
   constructor(
@@ -43,10 +45,10 @@ export class MissionBoardModal {
 
     const header = el('div', 'hud-modal-header');
     this.headerTitleEl = el('span', 'hud-title', 'INTERNET-DRAFT DISPATCH · OPTIONAL MISSIONS');
-    const closeBtn = el('button', 'hud-btn', 'CLOSE [J / ESC]');
-    closeBtn.type = 'button';
-    closeBtn.addEventListener('click', () => this.onClose());
-    header.append(this.headerTitleEl, closeBtn);
+    this.closeBtn = el('button', 'hud-btn');
+    this.closeBtn.type = 'button';
+    this.closeBtn.addEventListener('click', () => this.onClose());
+    header.append(this.headerTitleEl, this.closeBtn);
 
     this.bodyEl = el('div', 'hud-dex-body');
     box.append(header, this.bodyEl);
@@ -74,6 +76,7 @@ export class MissionBoardModal {
     this.isOpen = open;
     this.element.classList.toggle('hud-modal--open', open);
     if (open) {
+      this.closeBtn.textContent = withKeys('CLOSE [{missions} / ESC]');
       const active = this.missions.getActiveMission();
       const failedId = this.missions.getLastFailedMissionId();
       if (active) this.selectedMissionId = active.spec.id;
@@ -161,7 +164,7 @@ export class MissionBoardModal {
         const row = el('div', 'hud-mission-obj-row');
         row.append(
           el('span', `hud-bcp-pill hud-bcp-pill--${obj.level.toLowerCase()}`, obj.level),
-          el('span', 'hud-mission-obj-text', obj.label),
+          el('span', 'hud-mission-obj-text', withKeys(obj.label)),
         );
         objList.append(row);
       }

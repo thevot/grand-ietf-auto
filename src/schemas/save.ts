@@ -11,6 +11,12 @@ export const PlayerRecordsSchema = z.object({
   propsSmashed: z.number().int().min(0).default(0),
 });
 
+export const KeyBindingSchema = z.object({
+  code: z.number().int().min(1).max(255),
+  label: z.string().min(1).max(12),
+  chars: z.string().min(1).max(4).optional(),
+});
+
 export const SettingsSchema = z.object({
   muted: z.boolean().default(false),
   sfxVolume: z.number().min(0).max(1).default(0.7),
@@ -20,6 +26,8 @@ export const SettingsSchema = z.object({
   /** Set once the one-time "back to classic tank controls" migration has run (see settingsMigration.ts). */
   controlSchemeReviewed: z.boolean().default(false),
   showDebug: z.boolean().default(false),
+  /** Keys changed in Settings; actions not listed keep their defaults (see core/keyBindings.ts). */
+  keyBindings: z.record(z.string(), z.array(KeyBindingSchema)).optional(),
 });
 
 /** Lifetime counters that feed the Standards Track rank (all optional for old saves). */

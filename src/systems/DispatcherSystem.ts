@@ -18,15 +18,15 @@ interface QueuedMessage {
 /** Every onboarding line, in one place so the community can translate or extend it. */
 export const DISPATCH_HINTS = {
   welcome:
-    'Dispatcher Robustness here. Be conservative in what you send, liberal in what you accept. A phone is ringing near your driveway: walk over and press [E] to answer.',
+    'Dispatcher Robustness here. Be conservative in what you send, liberal in what you accept. A phone is ringing near your driveway: walk over and press [{interact}] to answer.',
   firstVehicle:
-    'Nice wheels. SPACE is the handbrake, H honks the horn, F or ENTER gets you out. Mind the speed limit... or do not.',
+    'Nice wheels. {jump} is the handbrake, {horn} honks the horn, {car+} gets you out. Mind the speed limit... or do not.',
   missionStarted:
     'Every draft has MUST (required), SHOULD (keep it for full pay) and MAY (optional extra $100). Only the MUST items end the mission.',
   wanted:
-    'Network Enforcement is after you. Break line of sight and keep moving. A respray at the 503 Garage ([E]) drops 2 stars.',
+    'Network Enforcement is after you. Break line of sight and keep moving. A respray at the 503 Garage ([{interact}]) drops 2 stars.',
   wrecked:
-    'That chassis is toast. Press [Y] for a roadside repair: two seconds, up to $60, or a free 30% patch if you are broke. Or step out with F.',
+    'That chassis is toast. Press [{repair}] for a roadside repair: two seconds, up to $60, or a free 30% patch if you are broke. Or step out with {car}.',
   lowHp:
     'Your HP is low. Coffee at the IETF Centre or tea at the 418 Café will patch you up. Standing at 127.0.0.1 helps too.',
   firstPublished:

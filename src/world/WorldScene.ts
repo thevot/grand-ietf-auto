@@ -38,7 +38,7 @@ import { NpcManager } from './systems/NpcManager';
 import { CheatEffects } from './scene/cheats';
 import { buildCity } from './scene/city';
 import { setupCollisions } from './scene/collisions';
-import { bindControls, type ControlKeys } from './scene/controls';
+import { bindControls, type GameKeys } from './scene/controls';
 import { publishHud } from './scene/hud';
 import { Interactions } from './scene/interactions';
 import { Effects } from './scene/effects';
@@ -98,7 +98,7 @@ export class WorldScene extends Phaser.Scene {
   roadsideRepair!: RoadsideRepair;
   interactions!: Interactions;
 
-  private keys!: ControlKeys;
+  private keys!: GameKeys;
 
   private accumulatorMs = 0;
   private camFocusX = RFC_CITY_LAYOUT.playerStart.x;
@@ -257,7 +257,8 @@ export class WorldScene extends Phaser.Scene {
 
     this.setInputPaused(true);
     this.services.bus.emit('toast:show', {
-      message: 'WELCOME TO RFC CITY · [J] MISSIONS · [TAB] RFC DEX · [`] CONSOLE · [R] RADIO',
+      message:
+        'WELCOME TO RFC CITY · [{missions}] MISSIONS · [{dex}] RFC DEX · [{console}] CONSOLE · [{radio}] RADIO',
     });
   }
 
@@ -501,6 +502,7 @@ export class WorldScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     const reducedMotion = this.services.store.getState().settings.reducedMotion;
+    this.keys.sync(this.inputPaused);
 
     if (this.simulationPaused) {
       this.buildingRenderer.render(this.cameras.main, reducedMotion);
@@ -563,17 +565,10 @@ export class WorldScene extends Phaser.Scene {
 
     this.roadsideRepair.tick(dtMs);
 
-    const up =
-      !this.inputPaused && (this.keys.w.isDown || this.keys.cursors.up.isDown || virtualInput.up);
-    const down =
-      !this.inputPaused &&
-      (this.keys.s.isDown || this.keys.cursors.down.isDown || virtualInput.down);
-    const left =
-      !this.inputPaused &&
-      (this.keys.a.isDown || this.keys.cursors.left.isDown || virtualInput.left);
-    const right =
-      !this.inputPaused &&
-      (this.keys.d.isDown || this.keys.cursors.right.isDown || virtualInput.right);
+    const up = !this.inputPaused && (this.keys.isDown('up') || virtualInput.up);
+    const down = !this.inputPaused && (this.keys.isDown('down') || virtualInput.down);
+    const left = !this.inputPaused && (this.keys.isDown('left') || virtualInput.left);
+    const right = !this.inputPaused && (this.keys.isDown('right') || virtualInput.right);
 
     let currentSpeedKmh = 0;
     let isDrifting = false;
@@ -592,7 +587,7 @@ export class WorldScene extends Phaser.Scene {
             throttle: up ? 1 : 0,
             brake: down ? 1 : 0,
             steer: (right ? 1 : 0) - (left ? 1 : 0),
-            handbrake: this.keys.space.isDown || virtualInput.space,
+            handbrake: this.keys.isDown('jump') || virtualInput.space,
           };
 
       const surface = getSurfaceType(this.activeVehicle.x, this.activeVehicle.y);
@@ -605,7 +600,7 @@ export class WorldScene extends Phaser.Scene {
         const b = this.activeVehicle.getBody();
         this.activeVehicle.sprite.setVelocity(b.velocity.x * 0.88, b.velocity.y * 0.88);
       }
-      this.activeVehicle.syncLights(true, down || this.keys.space.isDown || virtualInput.space);
+      this.activeVehicle.syncLights(true, down || this.keys.isDown('jump') || virtualInput.space);
       currentSpeedKmh = wrecked
         ? Math.round(
             Math.hypot(
@@ -769,7 +764,7 @@ export class WorldScene extends Phaser.Scene {
 
       const cBody = carrier?.getBody();
       const playerInWater = isPointInWater(this.player.x, this.player.y);
-      const wantSprint = !this.inputPaused && (this.keys.shift.isDown || virtualInput.shift);
+      const wantSprint = !this.inputPaused && (this.keys.isDown('sprint') || virtualInput.shift);
       const usingTouchJoy =
         virtualInput.up || virtualInput.down || virtualInput.left || virtualInput.right;
       const effectiveControlMode = usingTouchJoy
@@ -944,7 +939,7 @@ export class WorldScene extends Phaser.Scene {
     const hornHeld =
       Boolean(this.activeVehicle) &&
       !this.inputPaused &&
-      (this.keys.h.isDown || virtualInput.horn);
+      (this.keys.isDown('horn') || virtualInput.horn);
     this.services.missions.notifyHum(px, py, hornHeld, dtMs);
     // Keep honking audibly while humming inside the IETF ring so the hum feels like a hum
     if (this.humHornCooldownMs > 0) this.humHornCooldownMs -= dtMs;

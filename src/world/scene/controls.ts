@@ -1,22 +1,6 @@
 import Phaser from 'phaser';
+import { bindingsVersion, keysFor, type KeyAction } from '../../core/keyBindings';
 import { virtualInput } from '../../core/VirtualInput';
-
-export interface ControlKeys {
-  w: Phaser.Input.Keyboard.Key;
-  a: Phaser.Input.Keyboard.Key;
-  s: Phaser.Input.Keyboard.Key;
-  d: Phaser.Input.Keyboard.Key;
-  space: Phaser.Input.Keyboard.Key;
-  shift: Phaser.Input.Keyboard.Key;
-  f: Phaser.Input.Keyboard.Key;
-  enter: Phaser.Input.Keyboard.Key;
-  e: Phaser.Input.Keyboard.Key;
-  h: Phaser.Input.Keyboard.Key;
-  q: Phaser.Input.Keyboard.Key;
-  r: Phaser.Input.Keyboard.Key;
-  y: Phaser.Input.Keyboard.Key;
-  cursors: Phaser.Types.Input.Keyboard.CursorKeys;
-}
 
 /** What the keys, the touch buttons and clicks on the game can make happen. */
 export interface ControlActions {
@@ -30,41 +14,58 @@ export interface ControlActions {
   repair(): void;
 }
 
-/** Wires keyboard, touch and pointer input to the actions; held keys are read from the result. */
-export function bindControls(scene: Phaser.Scene, actions: ControlActions): ControlKeys {
-  const kb = scene.input.keyboard!;
-  kb.addCapture([
-    Phaser.Input.Keyboard.KeyCodes.SPACE,
-    Phaser.Input.Keyboard.KeyCodes.ENTER,
-    Phaser.Input.Keyboard.KeyCodes.UP,
-    Phaser.Input.Keyboard.KeyCodes.DOWN,
-    Phaser.Input.Keyboard.KeyCodes.LEFT,
-    Phaser.Input.Keyboard.KeyCodes.RIGHT,
-  ]);
-  const keys: ControlKeys = {
-    w: kb.addKey(Phaser.Input.Keyboard.KeyCodes.W),
-    a: kb.addKey(Phaser.Input.Keyboard.KeyCodes.A),
-    s: kb.addKey(Phaser.Input.Keyboard.KeyCodes.S),
-    d: kb.addKey(Phaser.Input.Keyboard.KeyCodes.D),
-    space: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
-    shift: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT, false),
-    f: kb.addKey(Phaser.Input.Keyboard.KeyCodes.F),
-    enter: kb.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER),
-    e: kb.addKey(Phaser.Input.Keyboard.KeyCodes.E),
-    h: kb.addKey(Phaser.Input.Keyboard.KeyCodes.H),
-    q: kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q),
-    r: kb.addKey(Phaser.Input.Keyboard.KeyCodes.R),
-    y: kb.addKey(Phaser.Input.Keyboard.KeyCodes.Y),
-    cursors: kb.createCursorKeys(),
-  };
+export interface GameKeys {
+  /** Whether a key of the action is held down. */
+  isDown(action: KeyAction): boolean;
+  /** Takes up keys changed in Settings. */
+  sync(inputPaused: boolean): void;
+}
 
-  keys.f.on('down', () => actions.toggleVehicle());
-  keys.enter.on('down', () => actions.toggleVehicle());
-  keys.space.on('down', () => actions.jump());
-  keys.e.on('down', () => actions.interact());
-  keys.h.on('down', () => actions.honk());
-  // Not CTRL: holding it while walking with W would close the browser tab.
-  keys.q.on('down', () => actions.punch());
+/** Actions that matter for as long as their key is held. */
+const HELD_ACTIONS: readonly KeyAction[] = ['up', 'down', 'left', 'right', 'jump', 'sprint', 'horn'];
+
+/** Wires keyboard, touch and pointer input to the actions. */
+export function bindControls(scene: Phaser.Scene, actions: ControlActions): GameKeys {
+  const kb = scene.input.keyboard!;
+  const { SPACE, ENTER, UP, DOWN, LEFT, RIGHT, SHIFT } = Phaser.Input.Keyboard.KeyCodes;
+  const onPress: Partial<Record<KeyAction, () => void>> = {
+    car: () => actions.toggleVehicle(),
+    jump: () => actions.jump(),
+    interact: () => actions.interact(),
+    horn: () => actions.honk(),
+    // Not CTRL by default: holding it while walking with W would close the browser tab.
+    punch: () => actions.punch(),
+    radio: () => actions.cycleRadio(),
+    repair: () => actions.repair(),
+  };
+  const gameplay = [...new Set([...HELD_ACTIONS, ...(Object.keys(onPress) as KeyAction[])])];
+  let bound = new Map<KeyAction, Phaser.Input.Keyboard.Key[]>();
+  let version = -1;
+
+  const bind = (inputPaused: boolean) => {
+    for (const keys of bound.values()) {
+      for (const phaserKey of keys) kb.removeKey(phaserKey, true, true);
+    }
+    // Whatever they are assigned to, these must not scroll the page or press a focused button.
+    kb.addCapture([SPACE, ENTER, UP, DOWN, LEFT, RIGHT]);
+    bound = new Map(
+      gameplay.map((action) => [
+        action,
+        keysFor(action).map(({ code }) => {
+          // Shift is left to the browser.
+          const phaserKey = kb.addKey(code, code !== SHIFT);
+          const press = onPress[action];
+          if (press) phaserKey.on('down', press);
+          return phaserKey;
+        }),
+      ]),
+    );
+    // Adding captures switches them back on, but a window that is open needs its keys.
+    if (inputPaused) kb.disableGlobalCapture();
+    version = bindingsVersion();
+  };
+  bind(false);
+
   virtualInput.onAction = (action) => {
     if (action === 'enter') {
       actions.toggleVehicle();
@@ -86,9 +87,11 @@ export function bindControls(scene: Phaser.Scene, actions: ControlActions): Cont
       actions.punch();
     }
   });
-  // [R] cycles RFC City Radio (GDD §25)
-  keys.r.on('down', () => actions.cycleRadio());
-  // [Y] paid roadside repair (the 503 Garage and the 200OK code work too)
-  keys.y.on('down', () => actions.repair());
-  return keys;
+
+  return {
+    isDown: (action) => bound.get(action)?.some((phaserKey) => phaserKey.isDown) ?? false,
+    sync: (inputPaused) => {
+      if (version !== bindingsVersion()) bind(inputPaused);
+    },
+  };
 }

@@ -656,7 +656,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 610,
       y: 660,
       label: '127.0.0.1 HOME',
-      prompt: '[E] REST AT 127.0.0.1 HOME',
+      prompt: '[{interact}] REST AT 127.0.0.1 HOME',
     },
     {
       id: 'spot-dns',
@@ -664,7 +664,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 2010,
       y: 800,
       label: 'DNS KIOSK',
-      prompt: '[E] QUERY DNS KIOSK',
+      prompt: '[{interact}] QUERY DNS KIOSK',
     },
     {
       id: 'spot-cafe-418',
@@ -672,7 +672,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 2330,
       y: 2210,
       label: '418 CAFÉ',
-      prompt: '[E] ORDER AT 418 CAFÉ',
+      prompt: '[{interact}] ORDER AT 418 CAFÉ',
     },
     {
       id: 'spot-garage-503',
@@ -680,7 +680,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 590,
       y: 1715,
       label: '503 REPAIR BAY',
-      prompt: '[E] DRIVE-IN 200 OK REPAIR',
+      prompt: '[{interact}] DRIVE-IN 200 OK REPAIR',
     },
     {
       id: 'spot-courier-depot',
@@ -688,7 +688,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 1120,
       y: 1690,
       label: 'COURIER',
-      prompt: '[E] TAKE A PACKET COURIER JOB',
+      prompt: '[{interact}] TAKE A PACKET COURIER JOB',
     },
     {
       id: 'spot-garage-shop',
@@ -696,7 +696,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 700,
       y: 1700,
       label: 'TUNING SHOP',
-      prompt: '[E] OPEN 503 GARAGE TUNING SHOP',
+      prompt: '[{interact}] OPEN 503 GARAGE TUNING SHOP',
     },
     {
       id: 'spot-proxy-wash',
@@ -704,7 +704,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 3450,
       y: 1215,
       label: 'PROXY WASH',
-      prompt: '[E] PROXY WASH: HIDE YOUR WANTED LEVEL',
+      prompt: '[{interact}] PROXY WASH: HIDE YOUR WANTED LEVEL',
     },
     {
       id: 'spot-phone-home',
@@ -712,7 +712,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 800,
       y: 690,
       label: '56K HOME LINE',
-      prompt: '[E] PICK UP 56K PHONE BOOTH',
+      prompt: '[{interact}] PICK UP 56K PHONE BOOTH',
     },
     {
       id: 'spot-phone-downtown',
@@ -720,7 +720,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 2740,
       y: 780,
       label: '56K PHONE BOOTH',
-      prompt: '[E] PICK UP 56K PHONE BOOTH',
+      prompt: '[{interact}] PICK UP 56K PHONE BOOTH',
     },
     {
       id: 'spot-phone-dns',
@@ -728,7 +728,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 1840,
       y: 920,
       label: '56K PHONE BOOTH',
-      prompt: '[E] PICK UP 56K PHONE BOOTH',
+      prompt: '[{interact}] PICK UP 56K PHONE BOOTH',
     },
     {
       id: 'spot-phone-heights',
@@ -736,7 +736,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 2010,
       y: 2980,
       label: '56K PHONE BOOTH',
-      prompt: '[E] PICK UP 56K PHONE BOOTH',
+      prompt: '[{interact}] PICK UP 56K PHONE BOOTH',
     },
     {
       id: 'spot-coffee-ietf',
@@ -744,7 +744,7 @@ export const RFC_CITY_LAYOUT: CityLayout = {
       x: 3190,
       y: 1800,
       label: 'COFFEE MACHINE',
-      prompt: '[E] USE IETF COFFEE MACHINE',
+      prompt: '[{interact}] USE IETF COFFEE MACHINE',
     },
   ],
 
