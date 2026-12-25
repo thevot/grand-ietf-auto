@@ -34,6 +34,7 @@ Have an idea for a new mechanic, city event, cheat code, or district? Open a Git
   ```bash
   npm test
   npm run build
+  npm run test:e2e   # needs Google Chrome installed
   ```
 
 ## Supporting the Project

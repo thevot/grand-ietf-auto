@@ -2,6 +2,38 @@
 
 All notable changes to **GRAND IETF AUTO: RFC City** are documented in this file.
 
+## [0.2.0] - 2026-12-25
+
+Existing saves carry over.
+
+### Added
+- **Key remapping:** Settings → Keys gives every action two keys (`ESC` stays fixed) and the on-screen hints follow your choice. The cheat console also opens with `\`, the key left of `1` on Italian keyboards.
+- **Cheat codes:** `LOOPBACK`, `LEGACY`, `MAYHEM`, `RUNNINGCODE` and `NOHATS`.
+- **Roadside repair:** stop the car and press `Y` to repair it for $10–60, or get a free patch when you are broke.
+- **Horn:** passers-by step out of the way.
+- **Swimming:** staying in the water drains stamina first, then health.
+- **Browser tests:** Playwright drives the game in an installed Chrome, locally and in CI.
+
+### Changed
+- **Police:** pressure grows with the Wanted stars, reinforcements arrive from off screen, and pursuers that cannot see you follow the streets.
+- **City events** come in random order, never the same one twice in a row.
+- **Sand** slows cars a little.
+- **Keys:** `Q` punches and `H` honks (`CTRL` is gone, because `CTRL`+`W` closed the tab); `TAB` opens the RFC Dex only while playing.
+
+### Fixed
+- A damaged save no longer erases progress: what can be read is kept, the original is backed up and the title screen says so.
+- Keys no longer stick after a window opens, and `Enter`, `Space` and the arrows work inside windows.
+- MAP and MENU stay visible on narrow phones.
+- Cheats that change the game now block every record, combo and escape included.
+- Resetting progress no longer unlocks the `127.0.0.1` trophy.
+- Wrecked cars no longer creep backwards, and stuck police cars back out properly.
+- The sea no longer shows seams between blocks.
+
+### Accessibility
+- Screen readers announce messages instead of every HUD refresh.
+- Windows are dialogs that keep focus inside and give it back on closing; icon buttons are labelled.
+- Menus can be pinch-zoomed.
+
 ## [0.1.0] - 2026-12-21 (Public Beta)
 
 Initial open-source public release.

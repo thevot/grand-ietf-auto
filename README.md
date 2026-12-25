@@ -25,7 +25,7 @@
 - **Open World (`5200 × 3900` · 10 Themed Zones):** Explore *Localhost (`127.0.0.1`)*, *DNS Square*, *Downtown Core*, *Port 80 Harbor*, *Transport District* (`503 Garage` + `RFC Tunnel`), *Packet Park* (pond, wooden footbridges, pigeons & `418 Café`), *IETF Campus*, *BGP Cargo Port*, *Loopback Heights*, and *SYN-ACK Beach* along a continuous East & South coastline with piers, moored boats, and foam waves.
 - **GTA 1-Style 3D Perspective Buildings:** Overhead 1-point perspective projection with multi-floor reflective windows, cast shadows, parapet rooftops, and backface culling.
 - **4 Distinct Protocol Vehicles:** *TCP Classic* (balanced), *UDP Buggy* (tail-happy drifter), *QUIC GT* (zero-RTT supercar), and *Packet Van* (heavy tank) — all drivable or hijackable from live traffic that avoids driving into the ocean.
-- **Classic Controls + Modern QoL:** GTA 1 `tank` controls on foot (with an optional `SCREEN-RELATIVE` toggle in Settings), `SHIFT` sprint with stamina, `SPACE` jump & persistent car-roof surfing, `Q` melee punch on foot, `H` horn while driving, dual headlights & brake lights, car sinking & on-foot swimming.
+- **Classic Controls + Modern QoL:** GTA 1 `tank` controls on foot (with an optional `SCREEN-RELATIVE` toggle in Settings), `SHIFT` sprint with stamina, `SPACE` jump & persistent car-roof surfing, `Q` melee punch on foot, `H` horn while driving, dual headlights & brake lights, car sinking & on-foot swimming, and remappable keys.
 - **Smart GPS Navigator:** Dijkstra-powered routing (`NavigationRouter`) with alley, tunnel, and hazard detours, zoomed live minimap (`● GPS`), turn-by-turn HUD banner, and full-city route overlay on `[M]`.
 - **16 Missions & Packet Courier Jobs:** 14 main Internet-Draft missions (`MISSION 001`–`014`) + 2 repeatable side jobs using BCP 14 (`MUST` / `SHOULD` / `MAY`) objectives, ringing phone booths, a `Dispatcher` pager, and variable-TTL `Packet Courier` runs.
 - **Progression & Economy:** Standards Track ranks (*Individual Draft* → *WG Draft* → *Proposed Standard* → *Internet Standard*), Errata (`Reported` / `Verified` +25% bonus), `503 Garage` Tuning Shop (`TLS ARMOR`, `JUMBO FRAMES`, `BBR ENGINE`), and `Proxy Wash` (`$60/star`).
@@ -66,7 +66,8 @@ Open `http://localhost:5173/` and click **`▶ ENTER RFC CITY`**.
 ### Build & Tests
 
 ```bash
-npm test        # Run full Vitest suite + Zod content validation (151+ tests)
+npm test        # Run full Vitest suite + Zod content validation (200+ tests)
+npm run test:e2e # Browser tests in your installed Google Chrome
 npm run build   # Strict TypeScript check + static production bundle in dist/
 npm run preview # Preview the production build locally
 ```
