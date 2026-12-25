@@ -56,8 +56,9 @@ test('drives, brakes and records the top speed', async ({ page }) => {
   const start = await playerPosition(page);
   await page.keyboard.down('ArrowUp');
   await expect.poll(async () => (await hudState(page)).speedKmh).toBeGreaterThan(30);
+  // It is parked facing south.
+  await expect.poll(async () => (await playerPosition(page)).y).toBeGreaterThan(start.y + 40);
   await page.keyboard.up('ArrowUp');
-  expect((await playerPosition(page)).y).toBeGreaterThan(start.y + 20); // parked facing south
 
   await page.keyboard.down('ArrowDown');
   await expect.poll(async () => (await hudState(page)).speedKmh).toBeLessThan(10);
