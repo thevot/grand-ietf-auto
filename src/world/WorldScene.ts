@@ -24,7 +24,6 @@ import {
   getSurfaceType,
   isPointInWater,
   RFC_CITY_LAYOUT,
-  spotWorksFromVehicle,
 } from './CityMap';
 import {
   isPointInOrientedBox,
@@ -40,7 +39,8 @@ import { CheatEffects } from './scene/cheats';
 import { buildCity } from './scene/city';
 import { setupCollisions } from './scene/collisions';
 import { bindControls, type ControlKeys } from './scene/controls';
-import { findNearestSpot, Interactions } from './scene/interactions';
+import { publishHud } from './scene/hud';
+import { Interactions } from './scene/interactions';
 import { Effects } from './scene/effects';
 import { MissionMarkers, RfcBeacons } from './scene/markers';
 import {
@@ -94,7 +94,7 @@ export class WorldScene extends Phaser.Scene {
   private simulationPaused = false;
   effects!: Effects;
   private cheatEffects!: CheatEffects;
-  private interactions!: Interactions;
+  interactions!: Interactions;
 
   private keys!: ControlKeys;
 
@@ -467,7 +467,7 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private findNearestVehicle(maxRadius: number): VehicleEntity | null {
+  findNearestVehicle(maxRadius: number): VehicleEntity | null {
     let best: VehicleEntity | null = null;
     let bestDist = maxRadius;
     for (const v of this.getAllVehicles()) {
@@ -1009,90 +1009,17 @@ export class WorldScene extends Phaser.Scene {
     this.hudSyncTimerMs += dtMs;
     if (this.hudSyncTimerMs >= 65) {
       this.hudSyncTimerMs = 0;
-      const nearbyVehicle =
-        this.activeVehicle || this.player.isSwimming
-          ? null
-          : this.findNearestVehicle(GAME_CONFIG.ENTER_VEHICLE_RADIUS);
-      const safeNearbyVehicle =
-        nearbyVehicle && !this.patrolManager.isPatrolVehicle(nearbyVehicle) ? nearbyVehicle : null;
-      const nearbySpot = findNearestSpot(px, py, GAME_CONFIG.INTERACT_RADIUS);
-      const nearbyNpc = this.activeVehicle
-        ? null
-        : this.npcManager.findNearestNpc(px, py, GAME_CONFIG.INTERACT_RADIUS);
-
-      let promptText: string | null = null;
-      if (safeNearbyVehicle) {
-        const verb = safeNearbyVehicle.isTrafficControlled ? 'HIJACK' : 'DRIVE';
-        promptText = `[F / ENTER] ${verb} ${safeNearbyVehicle.spec.name.toUpperCase()}`;
-      } else if (nearbySpot && (!this.activeVehicle || spotWorksFromVehicle(nearbySpot.kind))) {
-        promptText =
-          nearbySpot.kind === 'garage_503' && this.activeVehicle
-            ? '[E] 503 GARAGE: REPAIR & $50 RESPRAY (DROPS WANTED)'
-            : nearbySpot.kind === 'phone_booth' && this.interactions.phoneOffer(nearbySpot)
-              ? '[E] ☎ ANSWER THE RINGING PHONE'
-              : nearbySpot.prompt;
-      } else if (nearbyNpc) {
-        promptText = `[E] TALK TO ${nearbyNpc.archetype.toUpperCase()}`;
-      }
-
-      const vehicleDots = allVehicles.map((v) => ({
-        x: v.x,
-        y: v.y,
-        color: v.spec.bodyColor,
-        isTraffic: v.isTrafficControlled,
-        isPatrol: this.patrolManager.isPatrolVehicle(v),
-      }));
-
-      const chaosSnap = this.services.chaos.getSnapshot();
-      const activeEvent = this.services.cityEvents.getActiveEvent();
-
-      this.services.store.patch({
-        mode: this.activeVehicle ? 'driving' : 'foot',
-        zoneName: district.name,
-        zoneSubtitle: district.subtitle,
-        vehicleSpec: this.activeVehicle?.spec ?? null,
-        nearbyVehicleSpec: safeNearbyVehicle?.spec ?? null,
-        speedKmh: currentSpeedKmh,
-        integrity: this.activeVehicle?.integrity ?? 100,
-        maxIntegrity: this.activeVehicle?.spec.maxIntegrity ?? 100,
+      publishHud(this, {
+        px,
+        py,
+        district,
+        allVehicles,
+        wantedSnap,
+        currentSpeedKmh,
         isDrifting,
         isHandbraking,
         liveDriftPoints,
         isAirborne,
-        isCarSurfing: !this.activeVehicle && this.player.jumpState.onCarRoof,
-        isSwimming: !this.activeVehicle && this.player.isSwimming,
-        playerHp: this.player.hp,
-        playerMaxHp: this.player.maxHp,
-        stamina: Math.round(this.player.staminaState.value),
-        isSprinting: !this.activeVehicle && this.player.isSprinting,
-        isExhausted: this.player.staminaState.exhausted,
-        money: this.services.economy.getBalance(),
-        wantedStars: wantedSnap.stars,
-        wantedLabel: wantedSnap.label,
-        wantedEvading: wantedSnap.evading,
-        bustProgress: wantedSnap.bustProgress,
-        chaosScore: chaosSnap.score,
-        chaosMultiplier: chaosSnap.multiplier,
-        chaosTimerRatio: chaosSnap.timerRatio,
-        chaosLastAction: chaosSnap.lastAction,
-        activeCityEvent: activeEvent
-          ? {
-              id: activeEvent.def.id,
-              title: activeEvent.def.title,
-              description: activeEvent.def.description,
-              remainingSeconds: Math.ceil(activeEvent.remainingMs / 1000),
-            }
-          : null,
-        promptText,
-        missionLive: this.services.missions.getLiveStatus(),
-        rankLabel: this.services.progression.getRankLabel(),
-        fps: Math.round(this.game.loop.actualFps),
-        playerX: px,
-        playerY: py,
-        playerAngle: this.activeVehicle ? this.activeVehicle.rotation : this.player.angle,
-        vehicleDots,
-        ringingPhones: this.interactions.ringingPhones(),
-        records: { ...this.services.save.getData().records },
       });
     }
   }
