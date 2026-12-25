@@ -15,7 +15,6 @@ import type { DispatcherSystem } from '../systems/DispatcherSystem';
 import { generateCourierJob, type CourierJobPlan } from '../systems/CourierJobSystem';
 import type { EconomySystem } from '../systems/EconomySystem';
 import type { MissionEngine } from '../systems/MissionEngine';
-import { isPlayerAtFault } from '../systems/PatrolTactics';
 import { applyUpgrades, type ProgressionSystem } from '../systems/ProgressionSystem';
 import type { RfcDexSystem } from '../systems/RfcDexSystem';
 import type { SpontaneousEventSystem } from '../systems/SpontaneousEventSystem';
@@ -30,7 +29,6 @@ import {
   type InteractiveSpot,
 } from './CityMap';
 import {
-  calculateImpactDamage,
   isPointInOrientedBox,
   SAND_SPEED_FACTOR,
   type DriveInput,
@@ -41,6 +39,7 @@ import { calculatePlayerVehicleHitDamage } from './FootPhysics';
 import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
 import { buildCity } from './scene/city';
+import { setupCollisions } from './scene/collisions';
 import { Effects } from './scene/effects';
 import { MissionMarkers, RfcBeacons } from './scene/markers';
 import {
@@ -85,12 +84,12 @@ export class WorldScene extends Phaser.Scene {
   private readonly dialogues = loadDialogues();
   private roadGraph!: RoadGraph;
   private trafficManager!: TrafficManager;
-  private patrolManager!: PatrolManager;
+  patrolManager!: PatrolManager;
   private npcManager!: NpcManager;
 
   private player!: PlayerEntity;
   private parkedVehicles: VehicleEntity[] = [];
-  private activeVehicle: VehicleEntity | null = null;
+  activeVehicle: VehicleEntity | null = null;
   private buildingRenderer!: Building3DRenderer;
   private ramps: RampZone[] = [];
   private phoneRings: PhoneRing[] = [];
@@ -127,7 +126,6 @@ export class WorldScene extends Phaser.Scene {
   private camFocusX = RFC_CITY_LAYOUT.playerStart.x;
   private camFocusY = RFC_CITY_LAYOUT.playerStart.y;
   private hudSyncTimerMs = 0;
-  private lastImpactSoundMs = 0;
   private currentDistrictId = 'localhost';
   private dnsLookupIndex = 0;
   private cafeIndex = 0;
@@ -185,7 +183,7 @@ export class WorldScene extends Phaser.Scene {
     this.beacons = new RfcBeacons(this);
     this.missionMarkers = new MissionMarkers(this);
     this.setupLivingSystems();
-    this.setupCollisions();
+    setupCollisions(this);
     this.setupControls();
 
     this.camFocusX = this.player.x;
@@ -470,141 +468,6 @@ export class WorldScene extends Phaser.Scene {
 
     this.patrolManager = new PatrolManager(this, this.roadGraph, (x, y, text, color) =>
       this.effects.speechBubble(x, y, text, color),
-    );
-  }
-
-  private setupCollisions(): void {
-    this.matter.world.on(
-      'collisionstart',
-      (event: Phaser.Physics.Matter.Events.CollisionStartEvent) => {
-        for (const pair of event.pairs) {
-          const bodyA = pair.bodyA;
-          const bodyB = pair.bodyB;
-          const goA = bodyA.gameObject as Phaser.GameObjects.GameObject | null;
-          const goB = bodyB.gameObject as Phaser.GameObjects.GameObject | null;
-
-          const relVx = bodyA.velocity.x - bodyB.velocity.x;
-          const relVy = bodyA.velocity.y - bodyB.velocity.y;
-          const impactSpeed = Math.hypot(relVx, relVy);
-
-          const vehicleA = goA?.getData('vehicle') as VehicleEntity | undefined;
-          const vehicleB = goB?.getData('vehicle') as VehicleEntity | undefined;
-          const propTypeA = goA?.getData('propType') as 'cone' | 'crate' | 'hydrant' | 'trash' | undefined;
-          const propTypeB = goB?.getData('propType') as 'cone' | 'crate' | 'hydrant' | 'trash' | undefined;
-
-          if (vehicleA && propTypeB === 'hydrant') {
-            breakHydrant(this, goB!.getData('hydrantRef') as HydrantProp, vehicleA === this.activeVehicle);
-          } else if (vehicleB && propTypeA === 'hydrant') {
-            breakHydrant(this, goA!.getData('hydrantRef') as HydrantProp, vehicleB === this.activeVehicle);
-          }
-
-          if (
-            (vehicleA && (propTypeB === 'cone' || propTypeB === 'crate' || propTypeB === 'trash')) ||
-            (vehicleB && (propTypeA === 'cone' || propTypeA === 'crate' || propTypeA === 'trash'))
-          ) {
-            if (impactSpeed > 1.4 && (vehicleA === this.activeVehicle || vehicleB === this.activeVehicle)) {
-              const hitType = propTypeA ?? propTypeB ?? 'cone';
-              smashProp(this, hitType, false, true);
-              if (hitType === 'trash') {
-                const gx = vehicleA ? bodyB.position.x : bodyA.position.x;
-                const gy = vehicleA ? bodyB.position.y : bodyA.position.y;
-                this.effects.speechBubble(gx, gy - 16, 'DROPPED PACKETS!', '#e7bf6d');
-              }
-            }
-          }
-
-          // Detect player ramming a Network Enforcement patrol cruiser. Being rammed BY one adds no heat,
-          // otherwise every hit would raise the stars and make the police hit even harder.
-          if (
-            impactSpeed > 2.6 &&
-            ((vehicleA === this.activeVehicle && vehicleB && this.patrolManager.isPatrolVehicle(vehicleB)) ||
-              (vehicleB === this.activeVehicle && vehicleA && this.patrolManager.isPatrolVehicle(vehicleA)))
-          ) {
-            const [mine, theirs] = vehicleA === this.activeVehicle ? [bodyA, bodyB] : [bodyB, bodyA];
-            const atFault = isPlayerAtFault(
-              { x: mine.position.x, y: mine.position.y, vx: mine.velocity.x, vy: mine.velocity.y },
-              { x: theirs.position.x, y: theirs.position.y, vx: theirs.velocity.x, vy: theirs.velocity.y },
-            );
-            if (atFault) this.services.bus.emit('patrol:rammed', { impactSpeed });
-          }
-
-          const hitVehicle = vehicleA ?? vehicleB;
-          const otherProp = vehicleA ? propTypeB : propTypeA;
-          if (hitVehicle && !otherProp && impactSpeed > 3.0) {
-            const dmg = calculateImpactDamage(impactSpeed, hitVehicle.spec.mass);
-            if (dmg > 0) {
-              const { applied, justWrecked } = hitVehicle.applyDamage(dmg);
-              if (applied > 0 && hitVehicle === this.activeVehicle) {
-                this.services.bus.emit('vehicle:damaged', {
-                  vehicleId: hitVehicle.spec.id,
-                  amount: applied,
-                  integrity: hitVehicle.integrity,
-                  maxIntegrity: hitVehicle.spec.maxIntegrity,
-                });
-              }
-              if (justWrecked) {
-                this.effects.sparks.emitParticleAt(hitVehicle.x, hitVehicle.y, 18);
-                this.effects.smoke.emitParticleAt(hitVehicle.x, hitVehicle.y, 10);
-                this.services.audio.playImpact(1);
-                this.effects.speechBubble(
-                  hitVehicle.x,
-                  hitVehicle.y - 30,
-                  '500 INTERNAL ENGINE ERROR!',
-                  '#ef6363',
-                );
-                if (hitVehicle === this.activeVehicle) {
-                  this.services.bus.emit('vehicle:wrecked', {
-                    vehicleId: hitVehicle.spec.id,
-                    vehicleName: hitVehicle.spec.name,
-                  });
-                  this.services.bus.emit('toast:show', {
-                    message: '500 ENGINE FAILURE (0%) · PRESS [Y] TO REPAIR OR [F / ENTER] TO EXIT',
-                  });
-                }
-              }
-            }
-
-            if (hitVehicle === this.activeVehicle || vehicleA === this.activeVehicle || vehicleB === this.activeVehicle) {
-              const now = this.time.now;
-              if (now - this.lastImpactSoundMs > 120) {
-                this.lastImpactSoundMs = now;
-                this.services.audio.playImpact(impactSpeed / 10);
-                const contactX = (bodyA.position.x + bodyB.position.x) * 0.5;
-                const contactY = (bodyA.position.y + bodyB.position.y) * 0.5;
-                this.effects.sparks.emitParticleAt(contactX, contactY, Math.min(12, Math.ceil(impactSpeed * 1.4)));
-                if (!this.services.store.getState().settings.reducedMotion) {
-                  this.cameras.main.shake(90, Math.min(0.008, impactSpeed * 0.0008));
-                }
-              }
-            }
-          }
-        }
-      },
-    );
-
-    // Anti-wedging wall-slide helper: gently pushes vehicles outward along static wall normals
-    this.matter.world.on(
-      'collisionactive',
-      (event: Phaser.Physics.Matter.Events.CollisionActiveEvent) => {
-        for (const pair of event.pairs) {
-          const bodyA = pair.bodyA;
-          const bodyB = pair.bodyB;
-          const goA = bodyA.gameObject as Phaser.GameObjects.GameObject | null;
-          const goB = bodyB.gameObject as Phaser.GameObjects.GameObject | null;
-          const vehicleA = goA?.getData('vehicle') as VehicleEntity | undefined;
-          const vehicleB = goB?.getData('vehicle') as VehicleEntity | undefined;
-
-          if (vehicleA && bodyB.isStatic) {
-            const nx = pair.collision.normal.x;
-            const ny = pair.collision.normal.y;
-            vehicleA.sprite.setPosition(vehicleA.x - nx * 0.55, vehicleA.y - ny * 0.55);
-          } else if (vehicleB && bodyA.isStatic) {
-            const nx = pair.collision.normal.x;
-            const ny = pair.collision.normal.y;
-            vehicleB.sprite.setPosition(vehicleB.x + nx * 0.55, vehicleB.y + ny * 0.55);
-          }
-        }
-      },
     );
   }
 
