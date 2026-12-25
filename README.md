@@ -25,7 +25,7 @@
 - **Open World (`5200 × 3900` · 10 Themed Zones):** Explore *Localhost (`127.0.0.1`)*, *DNS Square*, *Downtown Core*, *Port 80 Harbor*, *Transport District* (`503 Garage` + `RFC Tunnel`), *Packet Park* (pond, wooden footbridges, pigeons & `418 Café`), *IETF Campus*, *BGP Cargo Port*, *Loopback Heights*, and *SYN-ACK Beach* along a continuous East & South coastline with piers, moored boats, and foam waves.
 - **GTA 1-Style 3D Perspective Buildings:** Overhead 1-point perspective projection with multi-floor reflective windows, cast shadows, parapet rooftops, and backface culling.
 - **4 Distinct Protocol Vehicles:** *TCP Classic* (balanced), *UDP Buggy* (tail-happy drifter), *QUIC GT* (zero-RTT supercar), and *Packet Van* (heavy tank) — all drivable or hijackable from live traffic that avoids driving into the ocean.
-- **Classic Controls + Modern QoL:** GTA 1 `tank` controls on foot (with an optional `SCREEN-RELATIVE` toggle in Settings), `SHIFT` sprint with stamina, `SPACE` jump & persistent car-roof surfing, `CTRL` melee punch on foot & horn while driving, dual headlights & brake lights, car sinking & on-foot swimming.
+- **Classic Controls + Modern QoL:** GTA 1 `tank` controls on foot (with an optional `SCREEN-RELATIVE` toggle in Settings), `SHIFT` sprint with stamina, `SPACE` jump & persistent car-roof surfing, `Q` melee punch on foot, `H` horn while driving, dual headlights & brake lights, car sinking & on-foot swimming.
 - **Smart GPS Navigator:** Dijkstra-powered routing (`NavigationRouter`) with alley, tunnel, and hazard detours, zoomed live minimap (`● GPS`), turn-by-turn HUD banner, and full-city route overlay on `[M]`.
 - **16 Missions & Packet Courier Jobs:** 14 main Internet-Draft missions (`MISSION 001`–`014`) + 2 repeatable side jobs using BCP 14 (`MUST` / `SHOULD` / `MAY`) objectives, ringing phone booths, a `Dispatcher` pager, and variable-TTL `Packet Courier` runs.
 - **Progression & Economy:** Standards Track ranks (*Individual Draft* → *WG Draft* → *Proposed Standard* → *Internet Standard*), Errata (`Reported` / `Verified` +25% bonus), `503 Garage` Tuning Shop (`TLS ARMOR`, `JUMBO FRAMES`, `BBR ENGINE`), and `Proxy Wash` (`$60/star`).
@@ -39,11 +39,11 @@
 | `← / →` or `A / D` | Turn character (GTA 1 tank mode) · Steer vehicle |
 | `SHIFT` | Sprint on foot (uses stamina) |
 | `SPACE` | Jump / car-roof surfing (on foot) · Handbrake / Drift (driving) |
-| `CTRL` / Left Click | Punch melee (on foot) · Horn (driving) |
+| `Q` / Left Click | Punch melee (on foot) |
 | `F` or `ENTER` | Enter / exit nearest vehicle |
 | `E` | Interact (Home, DNS Kiosk, 418 Café, 56K Phone Booths, 503 Garage, Proxy Wash, Courier Depot, NPCs) |
 | `J` | Open Internet-Draft Mission Board |
-| `TAB` | Open RFC Dex & Achievements (`↑/↓` browse, `←/→` tabs) |
+| `TAB` | Open RFC Dex & Achievements while playing (`↑/↓` browse, `←/→` tabs, `ESC` closes) |
 | `` ` `` or `~` | Open Cheat Console (type `HELP`) |
 | `R` | Cycle Radio (`QUIC Radio`, `Legacy 56K`, `RFC FM`, `OFF`) |
 | `M` | Toggle Full Tactical City Map |

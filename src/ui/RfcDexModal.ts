@@ -56,7 +56,7 @@ export class RfcDexModal {
     });
     tabs.append(this.tabRfcBtn, this.tabAchBtn);
 
-    const closeBtn = el('button', 'hud-btn', 'CLOSE [TAB / ESC]');
+    const closeBtn = el('button', 'hud-btn', 'CLOSE [ESC]');
     closeBtn.type = 'button';
     closeBtn.addEventListener('click', () => this.onClose());
 

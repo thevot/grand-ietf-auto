@@ -67,7 +67,7 @@ export class MainMenuOverlay {
     });
 
     const navRow = el('div', 'hud-menu-nav');
-    const dexBtn = el('button', 'hud-btn', 'RFC DEX [TAB]');
+    const dexBtn = el('button', 'hud-btn', 'RFC DEX');
     dexBtn.type = 'button';
     dexBtn.addEventListener('click', () => callbacks.onOpenDex());
 

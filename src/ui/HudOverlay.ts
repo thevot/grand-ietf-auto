@@ -576,8 +576,11 @@ export class HudOverlay {
       }
 
       if (e.key === 'Tab') {
-        e.preventDefault();
-        this.toggleModal('dex');
+        // In a window, Tab moves between its controls; in play it opens the Dex.
+        if (this.activeModal === 'none') {
+          e.preventDefault();
+          this.toggleModal('dex');
+        }
         return;
       }
 
@@ -690,7 +693,7 @@ export class HudOverlay {
             ['↑/↓ (W/S)', 'Gas/Rev'],
             ['←/→ (A/D)', 'Steer'],
             ['SPACE', 'Handbrake'],
-            ['CTRL', 'Horn'],
+            ['H', 'Horn'],
             ['F / ENTER', 'Exit'],
             ['E', 'Garage'],
             ['Y', 'Repair'],
@@ -704,7 +707,7 @@ export class HudOverlay {
               ['WASD / ARROWS', 'Move (8-Way)'],
               ['SHIFT', 'Run'],
               ['SPACE', 'Jump'],
-              ['CTRL / CLICK', 'Punch'],
+              ['Q / CLICK', 'Punch'],
               ['F / ENTER', 'Car'],
               ['E', 'Interact'],
               ['J', 'Missions'],
@@ -716,7 +719,7 @@ export class HudOverlay {
               ['←/→ (A/D)', 'Turn'],
               ['SHIFT', 'Run'],
               ['SPACE', 'Jump'],
-              ['CTRL / CLICK', 'Punch'],
+              ['Q / CLICK', 'Punch'],
               ['F / ENTER', 'Car'],
               ['E', 'Interact'],
               ['J', 'Missions'],

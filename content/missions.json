@@ -949,7 +949,7 @@
         "id": "hum",
         "level": "MUST",
         "type": "hum_at_waypoint",
-        "label": "Hold the horn [CTRL or H] inside the ring for 5 seconds",
+        "label": "Hold the horn [H] inside the ring for 5 seconds",
         "threshold": 5,
         "waypoint": {
           "x": 3190,

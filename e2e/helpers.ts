@@ -78,6 +78,18 @@ export async function waitFrames(page: Page, count = 3): Promise<void> {
   await page.waitForFunction((target) => window.__rfcDev!.game.loop.frame >= target, from + count);
 }
 
+/** Stands the player next to a parked car and gets in. */
+export async function enterNearestCar(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const scene = window.__rfcDev!.scene;
+    const car = scene['parkedVehicles'][0]!;
+    scene['player'].teleport(car.x + 40, car.y);
+  });
+  await waitFrames(page);
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => window.__rfcDev!.scene.getCurrentVehicleId() !== null);
+}
+
 /** Holds a key long enough for the game loop to act on it. */
 export async function holdKey(page: Page, key: string, ms: number): Promise<void> {
   await page.keyboard.down(key);

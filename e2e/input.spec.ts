@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { distance, enterCity, openGame, playerPosition, waitFrames } from './helpers';
+import {
+  distance,
+  enterCity,
+  enterNearestCar,
+  openGame,
+  playerPosition,
+  waitFrames,
+} from './helpers';
 
 interface Calls {
   punch: number;
@@ -29,33 +36,86 @@ async function readCalls(page: Page): Promise<Calls> {
   return page.evaluate(() => (window as unknown as { calls: Calls }).calls);
 }
 
-test.beforeEach(async ({ page }) => {
-  await openGame(page);
-  await enterCity(page);
+const openWindows = (page: Page) => page.locator('.hud-modal--open');
+/** Only the RFC Dex has this tab. */
+const dex = (page: Page) => openWindows(page).getByRole('button', { name: 'ACHIEVEMENTS' });
+
+test.describe('on the title screen', () => {
+  test.beforeEach(async ({ page }) => openGame(page));
+
+  test('Enter presses the focused button instead of being swallowed', async ({ page }) => {
+    await page.getByRole('button', { name: 'SETTINGS', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'RESET PROGRESS' })).toBeVisible();
+  });
+
+  test('Tab moves between buttons and does not open the Dex', async ({ page }) => {
+    await page.keyboard.press('Tab');
+    const first = await page.evaluate(() => document.activeElement?.textContent);
+    await page.keyboard.press('Tab');
+    const second = await page.evaluate(() => document.activeElement?.textContent);
+
+    expect(second).not.toBe(first);
+    await expect(dex(page)).toBeHidden();
+  });
 });
 
-test('a key released while the map is open does not stay pressed', async ({ page }) => {
-  test.fail(!process.env.E2E_STRICT, 'Known bug: the key stays down until pressed again');
-  await page.keyboard.down('ArrowUp');
-  await waitFrames(page, 20);
-  await page.keyboard.press('m');
-  await waitFrames(page);
-  await page.keyboard.up('ArrowUp');
-  await waitFrames(page);
-  await page.keyboard.press('Escape');
-  await waitFrames(page);
+test.describe('in the city', () => {
+  test.beforeEach(async ({ page }) => {
+    await openGame(page);
+    await enterCity(page);
+  });
 
-  const before = await playerPosition(page);
-  await waitFrames(page, 30);
-  expect(distance(before, await playerPosition(page))).toBeLessThan(2);
-});
+  test('a key released while the map is open does not stay pressed', async ({ page }) => {
+    await page.keyboard.down('ArrowUp');
+    await waitFrames(page, 20);
+    await page.keyboard.press('m');
+    await waitFrames(page);
+    await page.keyboard.up('ArrowUp');
+    await waitFrames(page);
+    await page.keyboard.press('Escape');
+    await waitFrames(page);
 
-test('CTRL does nothing in game, so CTRL+W cannot close the tab by accident', async ({ page }) => {
-  test.fail(!process.env.E2E_STRICT, 'Known bug: CTRL punches and honks');
-  await spyOnPunchAndHorn(page);
-  await page.keyboard.press('Control');
-  await waitFrames(page);
+    const before = await playerPosition(page);
+    await waitFrames(page, 30);
+    expect(distance(before, await playerPosition(page))).toBeLessThan(2);
+  });
 
-  expect(await readCalls(page)).toEqual({ punch: 0, horn: 0 });
-  await expect(page.locator('.hud-keys')).not.toContainText('CTRL');
+  test('CTRL does nothing, so CTRL+W cannot close the tab by accident', async ({ page }) => {
+    await spyOnPunchAndHorn(page);
+    await page.keyboard.press('Control');
+    await waitFrames(page);
+
+    expect(await readCalls(page)).toEqual({ punch: 0, horn: 0 });
+    await expect(page.locator('.hud-keys')).not.toContainText('CTRL');
+  });
+
+  test('Q punches on foot and H honks in a car', async ({ page }) => {
+    await spyOnPunchAndHorn(page);
+    await page.keyboard.press('q');
+    await waitFrames(page);
+    expect(await readCalls(page)).toEqual({ punch: 1, horn: 0 });
+
+    await enterNearestCar(page);
+    await page.keyboard.press('h');
+    await page.keyboard.press('q');
+    await waitFrames(page);
+    expect(await readCalls(page)).toEqual({ punch: 1, horn: 1 });
+  });
+
+  test('Tab opens the Dex, then stays inside it until Esc', async ({ page }) => {
+    await page.keyboard.press('Tab');
+    await expect(dex(page)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(dex(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(openWindows(page)).toHaveCount(0);
+  });
+
+  test('Space presses the focused button of a window', async ({ page }) => {
+    await page.keyboard.press('j');
+    await openWindows(page).locator('button', { hasText: /CLOSE/ }).focus();
+    await page.keyboard.press(' ');
+    await expect(openWindows(page)).toHaveCount(0);
+  });
 });

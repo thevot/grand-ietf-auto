@@ -4,7 +4,7 @@ import { generateProceduralAssets } from '../assets/ProceduralArt';
 import type { RadioEngine } from '../audio/RadioEngine';
 import type { SynthAudio } from '../audio/SynthAudio';
 import { GAME_CONFIG } from '../core/Config';
-import { virtualInput } from '../core/VirtualInput';
+import { resetVirtualInput, virtualInput } from '../core/VirtualInput';
 import { getVehicleSpecById, loadDialogues, loadVehicleSpecs } from '../core/ContentLoader';
 import type { CheatCode, EventBus } from '../core/EventBus';
 import type { GameStore } from '../core/GameStore';
@@ -157,7 +157,7 @@ export class WorldScene extends Phaser.Scene {
     enter: Phaser.Input.Keyboard.Key;
     e: Phaser.Input.Keyboard.Key;
     h: Phaser.Input.Keyboard.Key;
-    ctrl: Phaser.Input.Keyboard.Key;
+    q: Phaser.Input.Keyboard.Key;
     r: Phaser.Input.Keyboard.Key;
     y: Phaser.Input.Keyboard.Key;
     cursors: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -364,9 +364,16 @@ export class WorldScene extends Phaser.Scene {
   public setInputPaused(paused: boolean, freezeSimulation = false): void {
     this.inputPaused = paused;
     this.simulationPaused = freezeSimulation;
-    if (this.input.keyboard) {
-      this.input.keyboard.enabled = !paused;
+    const keyboard = this.input.keyboard;
+    if (keyboard) {
+      // A key released while a window is open may never report it, so forget what was held.
+      keyboard.resetKeys();
+      keyboard.enabled = !paused;
+      // With a window open, Enter, Space and the arrows belong to its buttons and fields.
+      if (paused) keyboard.disableGlobalCapture();
+      else keyboard.enableGlobalCapture();
     }
+    resetVirtualInput();
     if (this.matter?.world) {
       if (freezeSimulation) {
         this.matter.world.pause();
@@ -1410,7 +1417,7 @@ export class WorldScene extends Phaser.Scene {
       enter: kb.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER),
       e: kb.addKey(Phaser.Input.Keyboard.KeyCodes.E),
       h: kb.addKey(Phaser.Input.Keyboard.KeyCodes.H),
-      ctrl: kb.addKey(Phaser.Input.Keyboard.KeyCodes.CTRL, false),
+      q: kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q),
       r: kb.addKey(Phaser.Input.Keyboard.KeyCodes.R),
       y: kb.addKey(Phaser.Input.Keyboard.KeyCodes.Y),
       cursors: kb.createCursorKeys(),
@@ -1435,14 +1442,8 @@ export class WorldScene extends Phaser.Scene {
       }
     };
     this.keys.h.on('down', triggerHorn);
-    // Classic GTA 1/2 dual-purpose CTRL: Horn while driving, Punch melee while on foot!
-    this.keys.ctrl.on('down', () => {
-      if (this.activeVehicle) {
-        triggerHorn();
-      } else {
-        this.performFootPunch();
-      }
-    });
+    // Not CTRL: holding it while walking with W would close the browser tab.
+    this.keys.q.on('down', () => this.performFootPunch());
     virtualInput.onAction = (action) => {
       if (action === 'enter') {
         this.toggleVehicleEntry();
@@ -2237,7 +2238,7 @@ export class WorldScene extends Phaser.Scene {
     const hornHeld =
       Boolean(this.activeVehicle) &&
       !this.inputPaused &&
-      (this.keys.ctrl.isDown || this.keys.h.isDown || virtualInput.horn);
+      (this.keys.h.isDown || virtualInput.horn);
     this.services.missions.notifyHum(px, py, hornHeld, dtMs);
     // Keep honking audibly while humming inside the IETF ring so the hum feels like a hum
     if (this.humHornCooldownMs > 0) this.humHornCooldownMs -= dtMs;
