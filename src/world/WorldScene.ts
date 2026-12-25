@@ -4,7 +4,7 @@ import type { RadioEngine } from '../audio/RadioEngine';
 import type { SynthAudio } from '../audio/SynthAudio';
 import { GAME_CONFIG } from '../core/Config';
 import { resetVirtualInput, virtualInput } from '../core/VirtualInput';
-import { getVehicleSpecById, loadDialogues, loadVehicleSpecs } from '../core/ContentLoader';
+import { getVehicleSpecById, loadVehicleSpecs } from '../core/ContentLoader';
 import type { EventBus } from '../core/EventBus';
 import type { GameStore } from '../core/GameStore';
 import type { SaveSystem } from '../core/SaveSystem';
@@ -12,7 +12,6 @@ import type { AchievementSystem } from '../systems/AchievementSystem';
 import type { ChaosSystem } from '../systems/ChaosSystem';
 import type { CheatEngine } from '../systems/CheatEngine';
 import type { DispatcherSystem } from '../systems/DispatcherSystem';
-import { generateCourierJob, type CourierJobPlan } from '../systems/CourierJobSystem';
 import type { EconomySystem } from '../systems/EconomySystem';
 import type { MissionEngine } from '../systems/MissionEngine';
 import { applyUpgrades, type ProgressionSystem } from '../systems/ProgressionSystem';
@@ -26,7 +25,6 @@ import {
   isPointInWater,
   RFC_CITY_LAYOUT,
   spotWorksFromVehicle,
-  type InteractiveSpot,
 } from './CityMap';
 import {
   isPointInOrientedBox,
@@ -42,6 +40,7 @@ import { CheatEffects } from './scene/cheats';
 import { buildCity } from './scene/city';
 import { setupCollisions } from './scene/collisions';
 import { bindControls, type ControlKeys } from './scene/controls';
+import { findNearestSpot, Interactions } from './scene/interactions';
 import { Effects } from './scene/effects';
 import { MissionMarkers, RfcBeacons } from './scene/markers';
 import {
@@ -49,7 +48,6 @@ import {
   smashProp,
   spawnInteractiveProps,
   type HydrantProp,
-  type PhoneRing,
   type RampZone,
 } from './scene/props';
 import { PatrolManager } from './systems/PatrolManager';
@@ -73,29 +71,19 @@ export interface WorldSceneServices {
   progression: ProgressionSystem;
 }
 
-const GARAGE_PAINT_PALETTE: readonly { name: string; hex: number; css: string }[] = [
-  { name: 'CYBER CYAN', hex: 0x4cc9f0, css: '#4cc9f0' },
-  { name: 'SYNTH MAGENTA', hex: 0xf72585, css: '#f72585' },
-  { name: 'PACKET LIME', hex: 0x69d18c, css: '#69d18c' },
-  { name: 'RFC GOLD', hex: 0xf4d35e, css: '#f4d35e' },
-  { name: 'STANDARDS WHITE', hex: 0xf8f9fa, css: '#f8f9fa' },
-];
 
 export class WorldScene extends Phaser.Scene {
   readonly services: WorldSceneServices;
-  private readonly dialogues = loadDialogues();
   private roadGraph!: RoadGraph;
   private trafficManager!: TrafficManager;
   patrolManager!: PatrolManager;
-  private npcManager!: NpcManager;
+  npcManager!: NpcManager;
 
   player!: PlayerEntity;
   private parkedVehicles: VehicleEntity[] = [];
   activeVehicle: VehicleEntity | null = null;
   private buildingRenderer!: Building3DRenderer;
   private ramps: RampZone[] = [];
-  private phoneRings: PhoneRing[] = [];
-  private phoneRingSoundMs = 0;
   private dynamicProps: Phaser.Physics.Matter.Image[] = [];
   private hydrants: HydrantProp[] = [];
   beacons!: RfcBeacons;
@@ -106,6 +94,7 @@ export class WorldScene extends Phaser.Scene {
   private simulationPaused = false;
   effects!: Effects;
   private cheatEffects!: CheatEffects;
+  private interactions!: Interactions;
 
   private keys!: ControlKeys;
 
@@ -114,17 +103,14 @@ export class WorldScene extends Phaser.Scene {
   private camFocusY = RFC_CITY_LAYOUT.playerStart.y;
   private hudSyncTimerMs = 0;
   private currentDistrictId = 'localhost';
-  private dnsLookupIndex = 0;
-  private cafeIndex = 0;
   private garageCooldownMs = 0;
-  private garagePaintIndex = 0;
   private bustedFreezeMs = 0;
   private koFreezeMs = 0;
   private prevWantedStars = 0;
   private recentIntersections: string[] = [];
   private lastIntersectionId: string | null = null;
   private routingLoopCooldownMs = 0;
-  private inputPaused = false;
+  inputPaused = false;
   private speedMilestoneFired = false;
   private swimRippleMs = 0;
   private carSurfBonusCooldownMs = 0;
@@ -161,7 +147,7 @@ export class WorldScene extends Phaser.Scene {
     this.services.bus.on('upgrade:purchased', () => this.syncAllVehicleUpgrades());
     const props = spawnInteractiveProps(this);
     this.ramps = props.ramps;
-    this.phoneRings = props.phoneRings;
+    this.interactions = new Interactions(this, props.phoneRings);
     this.dynamicProps = props.dynamicProps;
     this.hydrants = props.hydrants;
     this.beacons = new RfcBeacons(this);
@@ -172,7 +158,7 @@ export class WorldScene extends Phaser.Scene {
       isDriving: () => this.activeVehicle !== null,
       toggleVehicle: () => this.toggleVehicleEntry(),
       jump: () => this.jump(),
-      interact: () => this.handleWorldInteract(),
+      interact: () => this.interactions.interact(),
       honk: () => this.honk(),
       punch: () => this.performFootPunch(),
       cycleRadio: () => this.cycleRadio(),
@@ -423,155 +409,6 @@ export class WorldScene extends Phaser.Scene {
     this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '200 OK · REPAIRED', '#69d18c');
   }
 
-  private handleWorldInteract(): void {
-    const px = this.activeVehicle ? this.activeVehicle.x : this.player.x;
-    const py = this.activeVehicle ? this.activeVehicle.y : this.player.y;
-
-    // 1. Check nearby interactive landmark spot (only 503 Garage works while seated inside a car!)
-    const spot = this.findNearestSpot(px, py, GAME_CONFIG.INTERACT_RADIUS);
-    if (spot && (!this.activeVehicle || spotWorksFromVehicle(spot.kind))) {
-      this.triggerSpotInteraction(spot);
-      return;
-    }
-
-    // 2. Otherwise talk to nearest pedestrian when on foot
-    if (!this.activeVehicle) {
-      const talked = this.npcManager.talkToNearestNpc(px, py, GAME_CONFIG.INTERACT_RADIUS);
-      if (talked) {
-        this.services.audio.playInteract();
-        this.services.bus.emit('npc:talked', talked);
-      }
-    }
-  }
-
-  private triggerSpotInteraction(spot: InteractiveSpot): void {
-    let message = '';
-    let offerToStart: ReturnType<MissionEngine['getNextOffer']> = null;
-    let courierPlan: CourierJobPlan | null = null;
-    let shouldOpenShop = false;
-    if (spot.kind === 'dns_kiosk') {
-      const activeMissionId = this.services.missions.getActiveMission()?.spec.id;
-      if (activeMissionId === 'whats-the-address') {
-        message = 'DNS LOOKUP: store404.rfc.city -> 198.51.100.404 (TTL 60s)';
-      } else {
-        const lookups = this.dialogues.dnsLookups;
-        message = lookups[this.dnsLookupIndex % lookups.length]!;
-        this.dnsLookupIndex += 1;
-      }
-      this.services.audio.playInteract();
-    } else if (spot.kind === 'cafe_418') {
-      const lines = this.dialogues.cafe418;
-      const healed = this.player.hp < this.player.maxHp;
-      this.player.healFull();
-      message = `${lines[this.cafeIndex % lines.length]!}${healed ? ' (+100% HP)' : ''}`;
-      this.cafeIndex += 1;
-      this.services.audio.playInteract();
-    } else if (spot.kind === 'phone_booth') {
-      offerToStart = this.getPhoneOffer(spot);
-      if (offerToStart) {
-        message = `☎ DISPATCH · ${offerToStart.code}: ${offerToStart.title}`;
-        this.services.audio.playInteract();
-      } else {
-        message = '56K MODEM HANDSHAKE... CONNECT 33600/ARQ/V34!';
-        this.services.audio.playModem56k();
-      }
-    } else if (spot.kind === 'coffee_machine') {
-      const healed = this.player.hp < this.player.maxHp;
-      this.player.healFull();
-      message = healed
-        ? 'COFFEE DISPENSED! (+100% HP & ROUGH CONSENSUS ENERGY)'
-        : 'COFFEE DISPENSED! (+100% ROUGH CONSENSUS ENERGY)';
-      this.services.audio.playInteract();
-    } else if (spot.kind === 'home_127') {
-      const healed = this.player.hp < this.player.maxHp;
-      this.player.healFull();
-      message = healed
-        ? '127.0.0.1 HOME · RESTED & HEALED TO 100% HP!'
-        : '127.0.0.1 HOME · THERE IS NO PLACE LIKE LOOPBACK.';
-      this.services.audio.playInteract();
-    } else if (spot.kind === 'garage_503') {
-      if (this.activeVehicle) {
-        const resprayCost = 50;
-        if (this.services.economy.spendMoney(resprayCost, '503 Garage Respray')) {
-          const paint = GARAGE_PAINT_PALETTE[this.garagePaintIndex % GARAGE_PAINT_PALETTE.length]!;
-          this.garagePaintIndex += 1;
-          this.activeVehicle.applyRespray(paint.hex);
-          this.services.audio.playRepair();
-          this.services.bus.emit('vehicle:resprayed', {
-            vehicleId: this.activeVehicle.spec.id,
-            colorHex: paint.css,
-            cost: resprayCost,
-          });
-          message = `503 GARAGE RESPRAY (${paint.name}) -$${resprayCost} · WANTED HEAT DROPPED!`;
-        } else {
-          this.activeVehicle.repair();
-          this.services.audio.playRepair();
-          message = '503 GARAGE · FREE EMERGENCY 200 OK REPAIR! ($50 FOR RESPRAY)';
-        }
-      } else {
-        message = '503 GARAGE · DRIVE ANY CAR HERE FOR REPAIR & $50 RESPRAY!';
-        this.services.audio.playInteract();
-      }
-    } else if (spot.kind === 'garage_shop') {
-      message = '503 GARAGE · TUNING SHOP: TLS ARMOR, JUMBO FRAMES, BBR ENGINE';
-      this.services.audio.playInteract();
-      shouldOpenShop = true;
-    } else if (spot.kind === 'courier_depot') {
-      if (this.services.missions.getActiveMission()) {
-        message = 'COURIER DEPOT · FINISH OR ABANDON YOUR CURRENT DRAFT FIRST';
-        this.services.audio.playInteract();
-      } else {
-        const from = this.getCurrentPosition();
-        courierPlan = generateCourierJob(from);
-        message = `📦 ${courierPlan.priority} PACKET · ${courierPlan.pickup.label} → ${courierPlan.dropoff.label} · TTL ${courierPlan.ttlSeconds}s · $${courierPlan.spec.reward}`;
-        this.services.audio.playInteract();
-      }
-    } else if (spot.kind === 'proxy_wash') {
-      const stars = this.services.wanted.getSnapshot().stars;
-      const cost = stars * 60;
-      if (stars <= 0) {
-        message = 'PROXY PLAZA · NOTHING TO HIDE (0 STARS). COME BACK WHEN YOU ARE FAMOUS.';
-        this.services.audio.playInteract();
-      } else if (this.services.economy.spendMoney(cost, 'Proxy Wash')) {
-        this.services.wanted.clearWanted();
-        this.services.audio.playRepair();
-        message = `PROXY WASH: -$${cost} · YOUR ${stars}★ IDENTITY IS NOW HIDDEN!`;
-      } else {
-        message = `PROXY PLAZA · YOU NEED $${cost} TO HIDE ${stars}★ (PROXIES ARE NOT FREE)`;
-        this.services.audio.playInteract();
-      }
-    }
-
-    this.effects.speechBubble(spot.x, spot.y - 26, message, '#57d6e6');
-    this.services.bus.emit('spot:interacted', { spotId: spot.id, kind: spot.kind, message });
-    this.services.bus.emit('toast:show', { message });
-    if (shouldOpenShop) this.services.bus.emit('shop:open', { shopId: 'garage' });
-
-    // Start the offered draft AFTER announcing the interaction, so picking up the phone that offers a
-    // draft can never instantly satisfy that draft's own "pick up a phone" MAY objective.
-    if (offerToStart) {
-      const here = this.getCurrentPosition();
-      const started = this.services.missions.tryStartMission(offerToStart.id, {
-        currentVehicleId: this.activeVehicle?.spec.id ?? null,
-        currentDistrictId: this.currentDistrictId,
-        startX: here.x,
-        startY: here.y,
-      });
-      if (started) this.services.dispatcher.brief(offerToStart.description);
-    }
-
-    if (courierPlan) {
-      const here = this.getCurrentPosition();
-      const started = this.services.missions.startAdhocMission(courierPlan.spec, {
-        currentVehicleId: this.activeVehicle?.spec.id ?? null,
-        currentDistrictId: this.currentDistrictId,
-        startX: here.x,
-        startY: here.y,
-      });
-      if (started) this.services.dispatcher.brief(courierPlan.spec.description);
-    }
-  }
-
   /** Applies the player's purchased garage upgrades to one of their own vehicles. */
   private syncVehicleUpgrades(v: VehicleEntity): void {
     if (v.isTrafficControlled || this.patrolManager?.isPatrolVehicle(v)) return;
@@ -583,45 +420,6 @@ export class WorldScene extends Phaser.Scene {
 
   private syncAllVehicleUpgrades(): void {
     for (const v of this.parkedVehicles) this.syncVehicleUpgrades(v);
-  }
-
-  /** Mission this phone would offer right now (null while a draft is active or nothing is unlocked). */
-  private getPhoneOffer(spot: InteractiveSpot): ReturnType<MissionEngine['getNextOffer']> {
-    if (spot.kind !== 'phone_booth') return null;
-    if (this.services.missions.getActiveMission()) return null;
-    return this.services.missions.getNextOffer(spot.id === 'spot-phone-heights');
-  }
-
-  private updateRingingPhones(playerX: number, playerY: number, reducedMotion: boolean): void {
-    let nearestRingingDist = Infinity;
-    const wave = Math.sin(this.pulseClockMs * 0.008);
-
-    // Resolve the two possible offers once per frame instead of once per phone booth
-    const draftActive = this.services.missions.getActiveMission() !== null;
-    const mainOffer = draftActive ? null : this.services.missions.getNextOffer(false);
-    const sideOffer = draftActive ? null : this.services.missions.getNextOffer(true);
-
-    for (const p of this.phoneRings) {
-      const ringing = (p.spot.id === 'spot-phone-heights' ? sideOffer : mainOffer) !== null;
-      p.ringing = ringing;
-      p.ring.setVisible(ringing);
-      p.label.setVisible(ringing);
-      if (!ringing) continue;
-      const pulse = reducedMotion ? 1 : 1 + wave * 0.16;
-      p.ring.setScale(pulse).setAlpha(reducedMotion ? 0.9 : 0.65 + (wave + 1) * 0.17);
-      p.label.setY(p.spot.y - 40 + (reducedMotion ? 0 : wave * 2));
-      nearestRingingDist = Math.min(
-        nearestRingingDist,
-        Phaser.Math.Distance.Between(playerX, playerY, p.spot.x, p.spot.y),
-      );
-    }
-
-    if (nearestRingingDist < 560 && !this.inputPaused) {
-      if (this.phoneRingSoundMs <= 0) {
-        this.phoneRingSoundMs = 3300;
-        this.services.audio.playPhoneRing(1 - nearestRingingDist / 620);
-      }
-    }
   }
 
   private toggleVehicleEntry(): void {
@@ -683,19 +481,6 @@ export class WorldScene extends Phaser.Scene {
     return best;
   }
 
-  private findNearestSpot(x: number, y: number, maxRadius: number): InteractiveSpot | null {
-    let best: InteractiveSpot | null = null;
-    let bestDist = maxRadius;
-    for (const spot of RFC_CITY_LAYOUT.interactiveSpots) {
-      const d = Phaser.Math.Distance.Between(x, y, spot.x, spot.y);
-      if (d < bestDist) {
-        bestDist = d;
-        best = spot;
-      }
-    }
-    return best;
-  }
-
   resetToLocalhost(): void {
     if (this.activeVehicle) {
       this.activeVehicle = null;
@@ -736,8 +521,9 @@ export class WorldScene extends Phaser.Scene {
 
     // Subtle visual life: animated shimmering harbor/pond water & pulsing mission/RFC beacons
     this.pulseClockMs += clampedDelta;
-    if (this.phoneRingSoundMs > 0) this.phoneRingSoundMs -= clampedDelta;
-    this.updateRingingPhones(
+    this.interactions.updatePhones(
+      clampedDelta,
+      this.pulseClockMs,
       this.activeVehicle ? this.activeVehicle.x : this.player.x,
       this.activeVehicle ? this.activeVehicle.y : this.player.y,
       reducedMotion,
@@ -1229,7 +1015,7 @@ export class WorldScene extends Phaser.Scene {
           : this.findNearestVehicle(GAME_CONFIG.ENTER_VEHICLE_RADIUS);
       const safeNearbyVehicle =
         nearbyVehicle && !this.patrolManager.isPatrolVehicle(nearbyVehicle) ? nearbyVehicle : null;
-      const nearbySpot = this.findNearestSpot(px, py, GAME_CONFIG.INTERACT_RADIUS);
+      const nearbySpot = findNearestSpot(px, py, GAME_CONFIG.INTERACT_RADIUS);
       const nearbyNpc = this.activeVehicle
         ? null
         : this.npcManager.findNearestNpc(px, py, GAME_CONFIG.INTERACT_RADIUS);
@@ -1242,7 +1028,7 @@ export class WorldScene extends Phaser.Scene {
         promptText =
           nearbySpot.kind === 'garage_503' && this.activeVehicle
             ? '[E] 503 GARAGE: REPAIR & $50 RESPRAY (DROPS WANTED)'
-            : nearbySpot.kind === 'phone_booth' && this.getPhoneOffer(nearbySpot)
+            : nearbySpot.kind === 'phone_booth' && this.interactions.phoneOffer(nearbySpot)
               ? '[E] ☎ ANSWER THE RINGING PHONE'
               : nearbySpot.prompt;
       } else if (nearbyNpc) {
@@ -1305,9 +1091,7 @@ export class WorldScene extends Phaser.Scene {
         playerY: py,
         playerAngle: this.activeVehicle ? this.activeVehicle.rotation : this.player.angle,
         vehicleDots,
-        ringingPhones: this.phoneRings
-          .filter((p) => p.ringing)
-          .map((p) => ({ x: p.spot.x, y: p.spot.y })),
+        ringingPhones: this.interactions.ringingPhones(),
         records: { ...this.services.save.getData().records },
       });
     }
