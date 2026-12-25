@@ -28,7 +28,11 @@ export class MainMenuOverlay {
   private hasStartedOnce = false;
   private aboutOpen = false;
 
-  constructor(hasExistingSaveProgress: boolean, callbacks: MainMenuCallbacks) {
+  constructor(
+    hasExistingSaveProgress: boolean,
+    callbacks: MainMenuCallbacks,
+    notice: string | null = null,
+  ) {
     this.element = el('div', 'hud-modal hud-menu-overlay hud-modal--open');
 
     const card = el('div', 'hud-menu-card');
@@ -54,8 +58,11 @@ export class MainMenuOverlay {
       hasExistingSaveProgress ? '▶ CONTINUE IN RFC CITY' : '▶ ENTER RFC CITY',
     );
     this.playBtn.type = 'button';
+    const noticeEl = notice ? el('div', 'hud-menu-notice', `⚠ ${notice}`) : null;
+    noticeEl?.setAttribute('role', 'status');
     this.playBtn.addEventListener('click', () => {
       this.hasStartedOnce = true;
+      noticeEl?.remove();
       callbacks.onPlay();
     });
 
@@ -144,6 +151,7 @@ export class MainMenuOverlay {
       subtitle,
       slogan,
       bcpLine,
+      ...(noticeEl ? [noticeEl] : []),
       this.playBtn,
       navRow,
       this.aboutBoxEl,

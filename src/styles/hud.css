@@ -1056,6 +1056,17 @@ body,
   gap: 6px;
 }
 
+.hud-menu-notice {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--accent-gold);
+  background: rgba(231, 191, 109, 0.12);
+  color: var(--accent-gold);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .hud-menu-cta {
   appearance: none;
   background: var(--accent-gold);

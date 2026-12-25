@@ -3,6 +3,7 @@ import type { SynthAudio } from '../audio/SynthAudio';
 import type { EventBus } from '../core/EventBus';
 import type { GameStore, HudSnapshot } from '../core/GameStore';
 import type { SaveSystem } from '../core/SaveSystem';
+import { describeSaveProblem } from '../core/saveRecovery';
 import type { VehicleSpec } from '../schemas/vehicle';
 import type { AchievementSystem } from '../systems/AchievementSystem';
 import type { CheatEngine } from '../systems/CheatEngine';
@@ -451,6 +452,8 @@ export class HudOverlay {
       saved.discoveredRfcs.length > 0 ||
       saved.completedMissions.length > 0 ||
       saved.records.topSpeedKmh > 0;
+    const damaged = deps.save.getLoadProblem();
+    const saveNotice = damaged ? describeSaveProblem(damaged.problem, damaged.backedUp) : null;
 
     this.mainMenuOverlay = new MainMenuOverlay(hasProgress, {
       onPlay: () => {
@@ -470,7 +473,7 @@ export class HudOverlay {
         this.returnToMenuOnClose = true;
         this.setActiveModal('settings');
       },
-    });
+    }, saveNotice);
 
     this.settingsModal = new SettingsModal({
       bus: deps.bus,

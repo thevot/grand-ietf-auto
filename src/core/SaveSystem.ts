@@ -5,6 +5,7 @@ import {
   createDefaultSaveData,
 } from '../schemas/save';
 import { GAME_CONFIG } from './Config';
+import { readSave, type SaveProblem } from './saveRecovery';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -28,13 +29,12 @@ class MemoryStorage implements StorageLike {
 function resolveDefaultStorage(): StorageLike {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      const probe = '__rfc_city_probe__';
-      window.localStorage.setItem(probe, '1');
-      window.localStorage.removeItem(probe);
+      // Read only: a full quota must not hide an existing save.
+      window.localStorage.getItem('__rfc_city_probe__');
       return window.localStorage;
     }
   } catch {
-    // Fallback to in-memory storage (Safari private mode, restricted iframe, Node tests)
+    // Fallback to in-memory storage (blocked storage, restricted iframe, Node tests)
   }
   return new MemoryStorage();
 }
@@ -42,11 +42,16 @@ function resolveDefaultStorage(): StorageLike {
 export class SaveSystem {
   private readonly storage: StorageLike;
   private readonly key: string;
+  private readonly backupKey: string;
   private state: SaveData;
+  private loadProblem: { problem: SaveProblem; backedUp: boolean } | null = null;
+  /** False while a damaged original could not be copied aside, so that nothing overwrites it. */
+  private writable = true;
 
   constructor(storage?: StorageLike, key: string = GAME_CONFIG.SAVE_STORAGE_KEY) {
     this.storage = storage ?? resolveDefaultStorage();
     this.key = key;
+    this.backupKey = `${key}:backup`;
     this.state = this.load();
   }
 
@@ -54,22 +59,31 @@ export class SaveSystem {
     return this.state;
   }
 
+  /** What was wrong with the stored save, if anything, so the player can be told. */
+  getLoadProblem(): { problem: SaveProblem; backedUp: boolean } | null {
+    return this.loadProblem;
+  }
+
   load(): SaveData {
+    this.loadProblem = null;
+    this.writable = true;
+
+    let raw: string | null;
     try {
-      const raw = this.storage.getItem(this.key);
-      if (!raw) {
-        return createDefaultSaveData();
-      }
-      const parsed: unknown = JSON.parse(raw);
-      const validated = SaveDataSchema.safeParse(parsed);
-      if (validated.success) {
-        return validated.data;
-      }
-      // Corrupted or incompatible schema: preserve safety by falling back cleanly
-      return createDefaultSaveData();
+      raw = this.storage.getItem(this.key);
     } catch {
       return createDefaultSaveData();
     }
+    if (!raw) return createDefaultSaveData();
+
+    const { data, problem } = readSave(raw);
+    if (problem) {
+      const backedUp = this.write(this.backupKey, raw);
+      this.loadProblem = { problem, backedUp };
+      this.writable = backedUp;
+      if (backedUp) this.write(this.key, JSON.stringify(data));
+    }
+    return data;
   }
 
   save(next: SaveData): boolean {
@@ -81,12 +95,7 @@ export class SaveSystem {
       return false;
     }
     this.state = validated.data;
-    try {
-      this.storage.setItem(this.key, JSON.stringify(this.state));
-      return true;
-    } catch {
-      return false;
-    }
+    return this.writable && this.write(this.key, JSON.stringify(this.state));
   }
 
   update(mutator: (draft: SaveData) => SaveData): SaveData {
@@ -96,13 +105,26 @@ export class SaveSystem {
     return this.state;
   }
 
+  /** Wipes the save and its backup: the player asked to start over. */
   reset(): SaveData {
     this.state = createDefaultSaveData();
+    this.loadProblem = null;
+    this.writable = true;
     try {
       this.storage.removeItem(this.key);
+      this.storage.removeItem(this.backupKey);
     } catch {
       // Ignore storage error on reset
     }
     return this.state;
+  }
+
+  private write(key: string, value: string): boolean {
+    try {
+      this.storage.setItem(key, value);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
