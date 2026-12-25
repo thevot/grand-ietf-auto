@@ -11,6 +11,7 @@ import {
   recordEvents,
   recordedEvents,
   teleport,
+  waitFrames,
 } from './helpers';
 
 const damage = () => window.__rfcDev!.scene['activeVehicle']!.applyDamage(30, true);
@@ -65,6 +66,17 @@ test('drives, brakes and records the top speed', async ({ page }) => {
   await page.keyboard.up('ArrowDown');
   const records = await page.evaluate(() => window.__rfcDev!.services.save.getData().records);
   expect(records.topSpeedKmh).toBeGreaterThan(0);
+});
+
+test('a wrecked car rolls to a stop and stays there', async ({ page }) => {
+  await enterNearestCar(page);
+  await page.evaluate(() => {
+    window.__rfcDev!.scene['activeVehicle']!.integrity = 0;
+  });
+  await waitFrames(page, 30);
+  const before = await playerPosition(page);
+  await waitFrames(page, 60);
+  expect(distance(await playerPosition(page), before)).toBeLessThan(2);
 });
 
 test('slows down and slides more on sand', async ({ page }) => {

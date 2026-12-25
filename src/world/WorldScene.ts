@@ -587,8 +587,9 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.activeVehicle) {
       const wrecked = this.activeVehicle.isWrecked();
+      // No brake on a wreck: once it stops, braking would engage reverse and it would creep backwards.
       const input: DriveInput = wrecked
-        ? { throttle: 0, brake: 1, steer: 0, handbrake: false }
+        ? { throttle: 0, brake: 0, steer: 0, handbrake: false }
         : {
             throttle: up ? 1 : 0,
             brake: down ? 1 : 0,
