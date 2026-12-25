@@ -6,6 +6,8 @@ import {
   enterNearestCar,
   openGame,
   playerPosition,
+  recordEvents,
+  recordedEvents,
   waitFrames,
 } from './helpers';
 
@@ -100,6 +102,26 @@ test.describe('in the city', () => {
     await page.keyboard.press('q');
     await waitFrames(page);
     expect(await readCalls(page)).toEqual({ punch: 1, horn: 1 });
+  });
+
+  test('counts a key once when several arrive within one frame', async ({ page }) => {
+    await page.evaluate(() => {
+      const scene = window.__rfcDev!.scene;
+      const car = scene['parkedVehicles'][0]!;
+      scene['player'].teleport(car.x + 40, car.y);
+    });
+    await waitFrames(page);
+    await recordEvents(page, 'vehicle:entered', 'vehicle:exited');
+    // Sent together, as a slow frame gathers them: getting in, then another key.
+    await page.evaluate(() => {
+      const send = (type: string, code: string, keyCode: number) =>
+        window.dispatchEvent(new KeyboardEvent(type, { code, keyCode }));
+      send('keydown', 'KeyF', 70);
+      send('keyup', 'KeyF', 70);
+      send('keydown', 'KeyX', 88);
+    });
+    await waitFrames(page);
+    expect((await recordedEvents(page)).map((event) => event.name)).toEqual(['vehicle:entered']);
   });
 
   test('Tab opens the Dex, then stays inside it until Esc', async ({ page }) => {

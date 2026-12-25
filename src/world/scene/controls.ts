@@ -42,6 +42,17 @@ export function bindControls(scene: Phaser.Scene, actions: ControlActions): Game
   let bound = new Map<KeyAction, Phaser.Input.Keyboard.Key[]>();
   let version = -1;
 
+  // Until a frame ends, Phaser reads its queue of key events again from the start each time a new one
+  // arrives, so on a slow machine one press would act twice (in the car, then straight out).
+  const oncePerEvent = (press: () => void) => {
+    const handled = new WeakSet<KeyboardEvent>();
+    return (_key: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
+      if (handled.has(event)) return;
+      handled.add(event);
+      press();
+    };
+  };
+
   const bind = (inputPaused: boolean) => {
     for (const keys of bound.values()) {
       for (const phaserKey of keys) kb.removeKey(phaserKey, true, true);
@@ -55,7 +66,7 @@ export function bindControls(scene: Phaser.Scene, actions: ControlActions): Game
           // Shift is left to the browser.
           const phaserKey = kb.addKey(code, code !== SHIFT);
           const press = onPress[action];
-          if (press) phaserKey.on('down', press);
+          if (press) phaserKey.on('down', oncePerEvent(press));
           return phaserKey;
         }),
       ]),
