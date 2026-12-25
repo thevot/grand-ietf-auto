@@ -138,6 +138,8 @@ function bootstrap(): void {
       matter: {
         gravity: { x: 0, y: 0 },
         enableSleeping: false,
+        // The scene steps physics itself, together with the game logic (WorldScene.fixedUpdate).
+        autoUpdate: false,
       },
     },
     scene: [worldScene],

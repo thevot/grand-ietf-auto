@@ -33,7 +33,7 @@ import {
 import { PlayerEntity } from './entities/PlayerEntity';
 import { VehicleEntity } from './entities/VehicleEntity';
 import { calculatePlayerVehicleHitDamage } from './FootPhysics';
-import { repairPhysicsClock, type PhysicsClock } from './physicsClock';
+import { stepsForFrame } from './fixedStep';
 import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
 import { CheatEffects } from './scene/cheats';
@@ -158,11 +158,6 @@ export class WorldScene extends Phaser.Scene {
     this.missionMarkers = new MissionMarkers(this);
     this.setupLivingSystems();
     setupCollisions(this);
-    // Before the physics step of each frame, which Matter runs on the scene's update event.
-    this.events.on(Phaser.Scenes.Events.PRE_UPDATE, () => {
-      const clock = this.matter.world.runner as unknown as PhysicsClock;
-      repairPhysicsClock(clock, this.game.loop.rawDelta);
-    });
     this.keys = bindControls(this, {
       isDriving: () => this.activeVehicle !== null,
       toggleVehicle: () => this.toggleVehicleEntry(),
@@ -311,14 +306,9 @@ export class WorldScene extends Phaser.Scene {
       else keyboard.enableGlobalCapture();
     }
     resetVirtualInput();
-    if (this.matter?.world) {
-      if (freezeSimulation) {
-        this.matter.world.pause();
-        this.services.audio.updateDrivingLoop(false, 0, 0);
-        this.services.audio.updateSiren(false, 0, 16);
-      } else {
-        this.matter.world.resume();
-      }
+    if (freezeSimulation) {
+      this.services.audio.updateDrivingLoop(false, 0, 0);
+      this.services.audio.updateSiren(false, 0, 16);
     }
   }
 
@@ -506,7 +496,7 @@ export class WorldScene extends Phaser.Scene {
     this.services.bus.emit('toast:show', { message: 'RECONNECTING TO 127.0.0.1 · HOME SWEET LOOPBACK' });
   }
 
-  override update(_time: number, delta: number): void {
+  override update(): void {
     const reducedMotion = this.services.store.getState().settings.reducedMotion;
     this.keys.sync(this.inputPaused);
 
@@ -515,13 +505,13 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
-    const clampedDelta = Math.min(delta, GAME_CONFIG.MAX_FRAME_DELTA_MS);
-    this.accumulatorMs += clampedDelta;
-
-    while (this.accumulatorMs >= GAME_CONFIG.FIXED_DT_MS) {
-      this.fixedUpdate(GAME_CONFIG.FIXED_DT_MS);
-      this.accumulatorMs -= GAME_CONFIG.FIXED_DT_MS;
-    }
+    // The real frame time. Phaser's own delta is capped at 1/60 s for the first two seconds and
+    // again after the window regains focus, which plays the city in slow motion on a slow machine.
+    const frameMs = this.game.loop.rawDelta;
+    const clampedDelta = Math.min(frameMs, GAME_CONFIG.MAX_FRAME_DELTA_MS);
+    const clock = stepsForFrame(this.accumulatorMs, frameMs);
+    this.accumulatorMs = clock.carryMs;
+    for (let step = 0; step < clock.steps; step += 1) this.fixedUpdate(GAME_CONFIG.FIXED_DT_MS);
 
     // Subtle visual life: animated shimmering harbor/pond water & pulsing mission/RFC beacons
     this.pulseClockMs += clampedDelta;
@@ -547,6 +537,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private fixedUpdate(dtMs: number): void {
+    // One step of physics for each step of logic, with the velocities the last one set.
+    this.matter.world.step(dtMs);
     if (this.garageCooldownMs > 0) this.garageCooldownMs -= dtMs;
     if (this.routingLoopCooldownMs > 0) this.routingLoopCooldownMs -= dtMs;
     if (this.carSurfBonusCooldownMs > 0) this.carSurfBonusCooldownMs -= dtMs;

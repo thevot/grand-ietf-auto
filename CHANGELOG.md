@@ -23,6 +23,7 @@ Existing saves carry over.
 ### Fixed
 - On slow machines (under 15 frames per second) the player and the cars could stay frozen in place for good.
 - On slow machines one key press could act twice, for instance getting into a car and straight out again.
+- On slower devices physics keeps pace with the game: cars no longer lose speed faster than they move, and the city runs at real speed down to 20 frames per second.
 - A damaged save no longer erases progress: what can be read is kept, the original is backed up and the title screen says so.
 - Keys no longer stick after a window opens, and `Enter`, `Space` and the arrows work inside windows.
 - MAP and MENU stay visible on narrow phones.
