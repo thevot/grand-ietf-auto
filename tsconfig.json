@@ -18,5 +18,5 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "tests", "content"]
+  "include": ["src", "tests", "content", "e2e", "playwright.config.ts"]
 }

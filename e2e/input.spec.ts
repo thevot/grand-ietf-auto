@@ -1,0 +1,59 @@
+import { expect, test, type Page } from '@playwright/test';
+import { distance, enterCity, openGame, playerPosition } from './helpers';
+
+interface Calls {
+  punch: number;
+  horn: number;
+}
+
+/** Counts the sounds that only a punch or a horn produce. */
+async function spyOnPunchAndHorn(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { audio } = window.__rfcDev!.services;
+    const calls = { punch: 0, horn: 0 };
+    (window as unknown as { calls: typeof calls }).calls = calls;
+    const punch = audio.playPunchSwing.bind(audio);
+    const horn = audio.playHorn.bind(audio);
+    audio.playPunchSwing = () => {
+      calls.punch += 1;
+      punch();
+    };
+    audio.playHorn = (pitch) => {
+      calls.horn += 1;
+      horn(pitch);
+    };
+  });
+}
+
+async function readCalls(page: Page): Promise<Calls> {
+  return page.evaluate(() => (window as unknown as { calls: Calls }).calls);
+}
+
+test.beforeEach(async ({ page }) => {
+  await openGame(page);
+  await enterCity(page);
+});
+
+test('a key released while the map is open does not stay pressed', async ({ page }) => {
+  test.fail(!process.env.E2E_STRICT, 'Known bug: the key stays down until pressed again');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('m');
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+
+  const before = await playerPosition(page);
+  await page.waitForTimeout(600);
+  expect(distance(before, await playerPosition(page))).toBeLessThan(2);
+});
+
+test('CTRL does nothing in game, so CTRL+W cannot close the tab by accident', async ({ page }) => {
+  test.fail(!process.env.E2E_STRICT, 'Known bug: CTRL punches and honks');
+  await spyOnPunchAndHorn(page);
+  await page.keyboard.press('Control');
+  await page.waitForTimeout(150);
+
+  expect(await readCalls(page)).toEqual({ punch: 0, horn: 0 });
+  await expect(page.locator('.hud-keys')).not.toContainText('CTRL');
+});

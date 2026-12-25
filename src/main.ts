@@ -5,6 +5,7 @@ import { EventBus } from './core/EventBus';
 import { GameStore } from './core/GameStore';
 import { migrateControlScheme } from './core/settingsMigration';
 import { applyDevFixtureFromUrl } from './dev/fixtures';
+import { installDevTestHook } from './dev/testHook';
 import { SaveSystem } from './core/SaveSystem';
 import { AchievementSystem } from './systems/AchievementSystem';
 import { ChaosSystem } from './systems/ChaosSystem';
@@ -17,7 +18,7 @@ import { RfcDexSystem } from './systems/RfcDexSystem';
 import { SpontaneousEventSystem } from './systems/SpontaneousEventSystem';
 import { WantedSystem } from './systems/WantedSystem';
 import { HudOverlay } from './ui/HudOverlay';
-import { WorldScene } from './world/WorldScene';
+import { WorldScene, type WorldSceneServices } from './world/WorldScene';
 
 function bootstrap(): void {
   const gameContainer = document.getElementById('game-container');
@@ -64,7 +65,7 @@ function bootstrap(): void {
     missionsTotalCount: missions.getCatalog().length,
   });
 
-  const worldScene = new WorldScene({
+  const services: WorldSceneServices = {
     bus,
     store,
     save,
@@ -80,7 +81,8 @@ function bootstrap(): void {
     missions,
     dispatcher,
     progression,
-  });
+  };
+  const worldScene = new WorldScene(services);
 
   new HudOverlay(hudRoot, {
     bus,
@@ -107,7 +109,7 @@ function bootstrap(): void {
     onResetWorldBeacons: () => worldScene.syncBeaconVisibility(),
   });
 
-  new Phaser.Game({
+  const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: gameContainer,
     width: window.innerWidth,
@@ -129,6 +131,10 @@ function bootstrap(): void {
     },
     scene: [worldScene],
   });
+
+  if (import.meta.env.DEV) {
+    installDevTestHook({ game, scene: worldScene, services });
+  }
 }
 
 bootstrap();
