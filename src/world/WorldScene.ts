@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { ASSET_KEYS } from '../assets/AssetManifest';
 import { generateProceduralAssets } from '../assets/ProceduralArt';
 import type { RadioEngine } from '../audio/RadioEngine';
 import type { SynthAudio } from '../audio/SynthAudio';
@@ -37,27 +36,23 @@ import {
   SAND_SPEED_FACTOR,
   type DriveInput,
 } from './DrivingPhysics';
-import { COLLISION_CAT, PlayerEntity } from './entities/PlayerEntity';
+import { PlayerEntity } from './entities/PlayerEntity';
 import { VehicleEntity } from './entities/VehicleEntity';
 import { calculatePlayerVehicleHitDamage } from './FootPhysics';
 import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
 import { buildCity } from './scene/city';
 import { Effects } from './scene/effects';
+import {
+  breakHydrant,
+  smashProp,
+  spawnInteractiveProps,
+  type HydrantProp,
+  type PhoneRing,
+  type RampZone,
+} from './scene/props';
 import { PatrolManager } from './systems/PatrolManager';
 import { TrafficManager } from './systems/TrafficManager';
-
-interface RampZone {
-  x: number;
-  y: number;
-  radius: number;
-}
-
-interface HydrantProp {
-  sprite: Phaser.Physics.Matter.Image;
-  broken: boolean;
-  emitter?: Phaser.GameObjects.Particles.ParticleEmitter;
-}
 
 export interface WorldSceneServices {
   bus: EventBus;
@@ -75,13 +70,6 @@ export interface WorldSceneServices {
   missions: MissionEngine;
   dispatcher: DispatcherSystem;
   progression: ProgressionSystem;
-}
-
-interface PhoneRing {
-  spot: InteractiveSpot;
-  ring: Phaser.GameObjects.Arc;
-  label: Phaser.GameObjects.Text;
-  ringing: boolean;
 }
 
 interface RfcBeacon {
@@ -113,7 +101,7 @@ const GARAGE_PAINT_PALETTE: readonly { name: string; hex: number; css: string }[
 ];
 
 export class WorldScene extends Phaser.Scene {
-  private readonly services: WorldSceneServices;
+  readonly services: WorldSceneServices;
   private readonly dialogues = loadDialogues();
   private roadGraph!: RoadGraph;
   private trafficManager!: TrafficManager;
@@ -212,7 +200,11 @@ export class WorldScene extends Phaser.Scene {
     this.spawnParkedVehiclesAndPlayer();
     this.syncAllVehicleUpgrades();
     this.services.bus.on('upgrade:purchased', () => this.syncAllVehicleUpgrades());
-    this.spawnInteractiveProps();
+    const props = spawnInteractiveProps(this);
+    this.ramps = props.ramps;
+    this.phoneRings = props.phoneRings;
+    this.dynamicProps = props.dynamicProps;
+    this.hydrants = props.hydrants;
     this.spawnRfcBeacons();
     this.setupLivingSystems();
     this.setupCollisions();
@@ -401,159 +393,6 @@ export class WorldScene extends Phaser.Scene {
       RFC_CITY_LAYOUT.playerStart.x,
       RFC_CITY_LAYOUT.playerStart.y,
     );
-  }
-
-  private spawnInteractiveProps(): void {
-    // Ramps
-    for (const r of RFC_CITY_LAYOUT.ramps) {
-      this.add.image(r.x, r.y, ASSET_KEYS.PROP_RAMP).setRotation(r.angleRad).setDepth(7);
-      this.ramps.push({ x: r.x, y: r.y, radius: 34 });
-    }
-
-    // Landmark sprites for interactive spots
-    for (const spot of RFC_CITY_LAYOUT.interactiveSpots) {
-      if (spot.kind === 'dns_kiosk') {
-        this.add.image(spot.x, spot.y, ASSET_KEYS.PROP_DNS_KIOSK).setDepth(17);
-      } else if (spot.kind === 'phone_booth') {
-        this.add.image(spot.x, spot.y, ASSET_KEYS.PROP_PHONE_BOOTH).setDepth(17);
-        // Ringing indicator: pulsing gold ring + label, only visible while the phone has a mission to offer
-        const ring = this.add
-          .circle(spot.x, spot.y, 30, 0xffd84d, 0.13)
-          .setStrokeStyle(3, 0xffd84d, 0.95)
-          .setDepth(16)
-          .setVisible(false);
-        const label = this.add
-          .text(spot.x, spot.y - 40, '☎ RINGING!', {
-            fontFamily: 'Cascadia Mono, Consolas, monospace',
-            fontSize: '11px',
-            fontStyle: 'bold',
-            color: '#ffd84d',
-            stroke: '#0a0f15',
-            strokeThickness: 3,
-            backgroundColor: 'rgba(10, 15, 22, 0.9)',
-            padding: { x: 5, y: 2 },
-          })
-          .setOrigin(0.5)
-          .setDepth(70)
-          .setVisible(false);
-        this.phoneRings.push({ spot, ring, label, ringing: false });
-      } else if (spot.kind === 'coffee_machine') {
-        this.add.image(spot.x, spot.y, ASSET_KEYS.PROP_COFFEE_MACHINE).setDepth(17);
-      } else if (
-        spot.kind === 'garage_shop' ||
-        spot.kind === 'proxy_wash' ||
-        spot.kind === 'courier_depot'
-      ) {
-        // Clearly marked service pads on the pavement: cyan tuning shop, violet proxy wash, amber courier depot
-        const style =
-          spot.kind === 'garage_shop'
-            ? { tint: 0x57d6e6, text: '🔧 TUNING', color: '#9ff3ff' }
-            : spot.kind === 'proxy_wash'
-              ? { tint: 0xb48cff, text: '🕶 PROXY', color: '#d9c6ff' }
-              : { tint: 0xf4a640, text: '📦 COURIER', color: '#ffd9a0' };
-        this.add
-          .rectangle(spot.x, spot.y, 76, 44, style.tint, 0.2)
-          .setStrokeStyle(3, style.tint, 0.9)
-          .setDepth(10);
-        this.add
-          .text(spot.x, spot.y, style.text, {
-            fontFamily: 'Cascadia Mono, Consolas, monospace',
-            fontSize: '11px',
-            fontStyle: 'bold',
-            color: style.color,
-            stroke: '#0c1218',
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5)
-          .setDepth(11);
-      } else if (spot.kind === 'cafe_418' || spot.kind === 'home_127') {
-        // Warm welcome doormat marker (distinct from cyan RFC collectible beacons)
-        this.add
-          .rectangle(spot.x, spot.y, 26, 16, 0x69d18c, 0.28)
-          .setStrokeStyle(2, 0xe7bf6d, 0.85)
-          .setDepth(10);
-      }
-    }
-
-    // World props (with collision categories so jumping players vault over low street props!)
-    const propFilter = {
-      category: COLLISION_CAT.PROP,
-      mask: COLLISION_CAT.WALL | COLLISION_CAT.VEHICLE | COLLISION_CAT.PROP | COLLISION_CAT.PLAYER,
-    };
-    const wallFilter = {
-      category: COLLISION_CAT.WALL,
-      mask: COLLISION_CAT.WALL | COLLISION_CAT.VEHICLE | COLLISION_CAT.PROP | COLLISION_CAT.PLAYER,
-    };
-    const containerTints = [0xd64545, 0x2aa198, 0xe09f3e, 0x3b78b8] as const;
-    let containerIdx = 0;
-
-    for (const p of RFC_CITY_LAYOUT.props) {
-      if (p.kind === 'cone') {
-        const cone = this.matter.add.image(p.x, p.y, ASSET_KEYS.PROP_CONE, undefined, {
-          mass: 0.14,
-          frictionAir: 0.08,
-          restitution: 0.75,
-          label: 'prop:cone',
-          collisionFilter: propFilter,
-        });
-        cone.setDepth(16).setData('propType', 'cone');
-        this.dynamicProps.push(cone);
-      } else if (p.kind === 'crate') {
-        const crate = this.matter.add.image(p.x, p.y, ASSET_KEYS.PROP_CRATE, undefined, {
-          mass: 0.28,
-          frictionAir: 0.09,
-          restitution: 0.5,
-          label: 'prop:crate',
-          collisionFilter: propFilter,
-        });
-        crate.setDepth(16).setData('propType', 'crate');
-        this.dynamicProps.push(crate);
-      } else if (p.kind === 'trash') {
-        const trash = this.matter.add.image(p.x, p.y, ASSET_KEYS.PROP_TRASH, undefined, {
-          mass: 0.22,
-          frictionAir: 0.1,
-          restitution: 0.6,
-          label: 'prop:trash',
-          collisionFilter: propFilter,
-        });
-        trash.setDepth(16).setData('propType', 'trash');
-        this.dynamicProps.push(trash);
-      } else if (p.kind === 'hydrant') {
-        const hydrantSprite = this.matter.add.image(p.x, p.y, ASSET_KEYS.PROP_HYDRANT, undefined, {
-          isStatic: true,
-          label: 'prop:hydrant',
-          collisionFilter: propFilter,
-        });
-        hydrantSprite.setDepth(17);
-        const prop: HydrantProp = { sprite: hydrantSprite, broken: false };
-        hydrantSprite.setData('propType', 'hydrant');
-        hydrantSprite.setData('hydrantRef', prop);
-        this.hydrants.push(prop);
-      } else if (p.kind === 'container') {
-        const container = this.matter.add.image(p.x, p.y, ASSET_KEYS.PROP_CONTAINER, undefined, {
-          isStatic: true,
-          friction: 0,
-          frictionStatic: 0,
-          restitution: 0.25,
-          label: 'prop:container',
-          collisionFilter: wallFilter,
-        });
-        container
-          .setRotation(p.angleRad ?? 0)
-          .setTint(containerTints[containerIdx % containerTints.length]!)
-          .setDepth(26);
-        containerIdx += 1;
-      } else if (p.kind === 'umbrella') {
-        this.add.image(p.x, p.y, ASSET_KEYS.PROP_UMBRELLA).setDepth(38);
-      } else if (p.kind === 'tree') {
-        this.matter.add.circle(p.x, p.y, 10, {
-          isStatic: true,
-          label: 'prop:tree',
-          collisionFilter: propFilter,
-        });
-        this.add.image(p.x, p.y, ASSET_KEYS.PROP_TREE).setDepth(48);
-      }
-    }
   }
 
   private spawnRfcBeacons(): void {
@@ -774,9 +613,9 @@ export class WorldScene extends Phaser.Scene {
           const propTypeB = goB?.getData('propType') as 'cone' | 'crate' | 'hydrant' | 'trash' | undefined;
 
           if (vehicleA && propTypeB === 'hydrant') {
-            this.breakHydrant(goB!.getData('hydrantRef') as HydrantProp, vehicleA === this.activeVehicle);
+            breakHydrant(this, goB!.getData('hydrantRef') as HydrantProp, vehicleA === this.activeVehicle);
           } else if (vehicleB && propTypeA === 'hydrant') {
-            this.breakHydrant(goA!.getData('hydrantRef') as HydrantProp, vehicleB === this.activeVehicle);
+            breakHydrant(this, goA!.getData('hydrantRef') as HydrantProp, vehicleB === this.activeVehicle);
           }
 
           if (
@@ -785,7 +624,7 @@ export class WorldScene extends Phaser.Scene {
           ) {
             if (impactSpeed > 1.4 && (vehicleA === this.activeVehicle || vehicleB === this.activeVehicle)) {
               const hitType = propTypeA ?? propTypeB ?? 'cone';
-              this.onPropSmashed(hitType, false, true);
+              smashProp(this, hitType, false, true);
               if (hitType === 'trash') {
                 const gx = vehicleA ? bodyB.position.x : bodyA.position.x;
                 const gy = vehicleA ? bodyB.position.y : bodyA.position.y;
@@ -887,45 +726,6 @@ export class WorldScene extends Phaser.Scene {
         }
       },
     );
-  }
-
-  private breakHydrant(hydrant: HydrantProp, byPlayer: boolean): void {
-    if (hydrant.broken) return;
-    hydrant.broken = true;
-    hydrant.sprite.setTexture(ASSET_KEYS.PROP_HYDRANT_BROKEN);
-    const body = hydrant.sprite.body as MatterJS.BodyType;
-    body.isSensor = true;
-
-    hydrant.emitter = this.add
-      .particles(hydrant.sprite.x, hydrant.sprite.y, ASSET_KEYS.FX_WATER, {
-        speed: { min: 45, max: 135 },
-        angle: { min: 0, max: 360 },
-        lifespan: { min: 280, max: 520 },
-        scale: { start: 1.1, end: 0.3 },
-        alpha: { start: 0.9, end: 0 },
-        frequency: 28,
-        quantity: 2,
-      })
-      .setDepth(30);
-
-    this.services.audio.playHydrantBurst();
-    this.onPropSmashed('hydrant', true, byPlayer);
-    this.effects.speechBubble(hydrant.sprite.x, hydrant.sprite.y - 16, 'HYDRANT BURST!', '#57d6e6');
-  }
-
-  private onPropSmashed(
-    propType: 'cone' | 'crate' | 'hydrant' | 'trash',
-    broken: boolean,
-    byPlayer: boolean,
-  ): void {
-    this.services.bus.emit('prop:hit', { propType, broken, byPlayer });
-    // Only the player's own destruction counts toward the saved "props smashed" record
-    if (!byPlayer) return;
-    const next = this.services.save.update((draft) => {
-      draft.records.propsSmashed += 1;
-      return draft;
-    });
-    this.services.store.patch({ records: { ...next.records } });
   }
 
   private setupControls(): void {
@@ -2067,7 +1867,7 @@ export class WorldScene extends Phaser.Scene {
     for (const h of this.hydrants) {
       if (!h.broken && Phaser.Math.Distance.Between(reachX, reachY, h.sprite.x, h.sprite.y) < 28) {
         this.services.audio.playPunchHit();
-        this.breakHydrant(h, true);
+        breakHydrant(this, h, true);
         return;
       }
     }
@@ -2077,7 +1877,7 @@ export class WorldScene extends Phaser.Scene {
         prop.setVelocity(fx * 6.5, fy * 6.5);
         this.effects.sparks.emitParticleAt(prop.x, prop.y, 4);
         const kind = (prop.getData('propType') as 'cone' | 'crate' | 'trash' | undefined) ?? 'cone';
-        this.onPropSmashed(kind, false, true);
+        smashProp(this, kind, false, true);
         return;
       }
     }
