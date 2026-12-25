@@ -1415,11 +1415,13 @@ body,
     min-width: 0;
   }
 
+  /* Buttons keep the corner; the money card drops below them when it does not fit beside. */
   .hud-top-right {
     display: flex;
-    flex-direction: row;
+    flex-direction: row-reverse;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 4px;
     max-width: 48%;
     min-width: 0;
@@ -1446,11 +1448,10 @@ body,
   /* Keep ONLY MAP [M] and MENU [ESC] in the top bar on mobile */
   .hud-controls-panel {
     flex-wrap: nowrap;
+    flex-shrink: 0;
     justify-content: flex-end;
     gap: 4px;
-    max-width: 100%;
-    min-width: 0;
-    order: 2;
+    order: 1;
   }
 
   .hud-controls-panel .hud-btn:not(:nth-child(3)):not(:last-child) {
@@ -1462,7 +1463,8 @@ body,
     align-items: center;
     gap: 6px;
     padding: 4px 8px;
-    order: 1;
+    min-width: 0;
+    order: 2;
   }
 
   .hud-wanted-label,
@@ -1854,6 +1856,11 @@ body,
 @media (max-width: 900px) and (orientation: portrait) {
   .hud-minimap-card {
     display: none;
+  }
+
+  /* Below the money card, which can wrap onto a second row here. */
+  .hud-top-center {
+    top: max(120px, env(safe-area-inset-top));
   }
 }
 
