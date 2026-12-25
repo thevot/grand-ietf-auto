@@ -44,12 +44,30 @@ export async function readStoredSave(page: Page): Promise<string | null> {
   return page.evaluate((key) => localStorage.getItem(key), GAME_CONFIG.SAVE_STORAGE_KEY);
 }
 
-/** Loads the game and waits until the city scene is running. */
-export async function openGame(page: Page): Promise<void> {
+/**
+ * Loads the game and waits until the city scene is running.
+ *
+ * Drawing is switched off unless a test asks for it. The game limits how much one frame may
+ * simulate, so a machine that renders slowly (a CI runner has no graphics card) plays the whole city
+ * in slow motion, and checks with a time limit fail. The tests that leave it off read only the game
+ * state and the page, never the pixels.
+ */
+export async function openGame(page: Page, { draw = false } = {}): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => {
     const scene = window.__rfcDev?.scene;
     return Boolean(scene && scene.sys?.settings.status === 5 && scene['player']);
+  });
+  if (!draw) await stopDrawing(page);
+}
+
+/** Empties the renderer's three calls per frame; simulation, camera and HUD carry on. */
+async function stopDrawing(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { renderer } = window.__rfcDev!.game;
+    renderer.preRender = () => {};
+    renderer.render = () => {};
+    renderer.postRender = () => {};
   });
 }
 
