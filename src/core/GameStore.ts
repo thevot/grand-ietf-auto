@@ -22,6 +22,12 @@ export interface ActiveEventSnapshot {
   remainingSeconds: number;
 }
 
+/** What the [Y] roadside repair offers: a price (0 for a free patch) or a repair under way. */
+export interface RepairHint {
+  cost: number;
+  inProgress: boolean;
+}
+
 export interface HudSnapshot {
   mode: 'foot' | 'driving';
   zoneName: string;
@@ -35,6 +41,7 @@ export interface HudSnapshot {
   isHandbraking: boolean;
   liveDriftPoints: number;
   isAirborne: boolean;
+  roadsideRepair: RepairHint | null;
   isCarSurfing: boolean;
   isSwimming: boolean;
   playerHp: number;
@@ -98,6 +105,7 @@ export class GameStore {
       isDrifting: false,
       isHandbraking: false,
       liveDriftPoints: 0,
+      roadsideRepair: null,
       isAirborne: false,
       isCarSurfing: false,
       isSwimming: false,

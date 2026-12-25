@@ -301,8 +301,9 @@ export class VehicleEntity {
     this.sprite.setTint(tintHex);
   }
 
-  repair(): void {
-    this.integrity = this.spec.maxIntegrity;
+  /** Restores the chassis, fully unless a lower integrity is given. */
+  repair(integrity = this.spec.maxIntegrity): void {
+    this.integrity = Math.min(this.spec.maxIntegrity, integrity);
     if (this.paintTint !== null) {
       this.sprite.setTint(this.paintTint);
     } else {

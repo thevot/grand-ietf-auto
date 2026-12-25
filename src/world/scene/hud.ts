@@ -73,6 +73,7 @@ export function publishHud(scene: WorldScene, frame: HudFrame): void {
     isHandbraking,
     liveDriftPoints,
     isAirborne,
+    roadsideRepair: scene.roadsideRepair.hint(),
     isCarSurfing: !scene.activeVehicle && scene.player.jumpState.onCarRoof,
     isSwimming: !scene.activeVehicle && scene.player.isSwimming,
     playerHp: scene.player.hp,

@@ -25,7 +25,8 @@ export const DISPATCH_HINTS = {
     'Every draft has MUST (required), SHOULD (keep it for full pay) and MAY (optional extra $100). Only the MUST items end the mission.',
   wanted:
     'Network Enforcement is after you. Break line of sight and keep moving. A respray at the 503 Garage ([E]) drops 2 stars.',
-  wrecked: 'That chassis is toast. Press [Y] for an emergency 200 OK repair, or step out with F.',
+  wrecked:
+    'That chassis is toast. Press [Y] for a roadside repair: two seconds, up to $60, or a free 30% patch if you are broke. Or step out with F.',
   lowHp:
     'Your HP is low. Coffee at the IETF Centre or tea at the 418 Café will patch you up. Standing at 127.0.0.1 helps too.',
   firstPublished:

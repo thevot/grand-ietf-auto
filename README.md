@@ -47,7 +47,7 @@
 | `` ` `` or `~` | Open Cheat Console (type `HELP`) |
 | `R` | Cycle Radio (`QUIC Radio`, `Legacy 56K`, `RFC FM`, `OFF`) |
 | `M` | Toggle Full Tactical City Map |
-| `H` / `Y` | Horn / Quick Repair |
+| `H` / `Y` | Horn / Roadside repair (car stopped, $10–60) |
 | `ESC` | Pause Menu & Settings / Accessibility |
 
 ## Quick Start

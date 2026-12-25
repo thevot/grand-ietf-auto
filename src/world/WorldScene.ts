@@ -50,6 +50,7 @@ import {
   type HydrantProp,
   type RampZone,
 } from './scene/props';
+import { RoadsideRepair } from './scene/repair';
 import { PatrolManager } from './systems/PatrolManager';
 import { TrafficManager } from './systems/TrafficManager';
 
@@ -94,6 +95,7 @@ export class WorldScene extends Phaser.Scene {
   private simulationPaused = false;
   effects!: Effects;
   private cheatEffects!: CheatEffects;
+  roadsideRepair!: RoadsideRepair;
   interactions!: Interactions;
 
   private keys!: ControlKeys;
@@ -142,6 +144,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildingRenderer = city.buildings;
     this.effects = new Effects(this);
     this.cheatEffects = new CheatEffects(this);
+    this.roadsideRepair = new RoadsideRepair(this);
     this.spawnParkedVehiclesAndPlayer();
     this.syncAllVehicleUpgrades();
     this.services.bus.on('upgrade:purchased', () => this.syncAllVehicleUpgrades());
@@ -162,7 +165,7 @@ export class WorldScene extends Phaser.Scene {
       honk: () => this.honk(),
       punch: () => this.performFootPunch(),
       cycleRadio: () => this.cycleRadio(),
-      quickRepair: () => this.quickRepair(),
+      repair: () => this.repair(),
     });
 
     this.camFocusX = this.player.x;
@@ -396,17 +399,9 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private quickRepair(): void {
-    if (!this.activeVehicle) return;
-    const wasWrecked = this.activeVehicle.isWrecked();
-    this.activeVehicle.repair();
-    this.services.audio.playRepair();
-    this.services.bus.emit('vehicle:repaired', {
-      vehicleId: this.activeVehicle.spec.id,
-      integrity: this.activeVehicle.integrity,
-      fromWrecked: wasWrecked,
-    });
-    this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '200 OK · REPAIRED', '#69d18c');
+  private repair(): void {
+    if (this.inputPaused || this.bustedFreezeMs > 0 || this.koFreezeMs > 0) return;
+    this.roadsideRepair.request();
   }
 
   /** Applies the player's purchased garage upgrades to one of their own vehicles. */
@@ -482,6 +477,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   resetToLocalhost(): void {
+    this.roadsideRepair.abort();
     if (this.activeVehicle) {
       this.activeVehicle = null;
       this.player.setVisibleInWorld(true);
@@ -564,6 +560,8 @@ export class WorldScene extends Phaser.Scene {
       }
       return;
     }
+
+    this.roadsideRepair.tick(dtMs);
 
     const up =
       !this.inputPaused && (this.keys.w.isDown || this.keys.cursors.up.isDown || virtualInput.up);

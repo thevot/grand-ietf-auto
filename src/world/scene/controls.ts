@@ -27,7 +27,7 @@ export interface ControlActions {
   honk(): void;
   punch(): void;
   cycleRadio(): void;
-  quickRepair(): void;
+  repair(): void;
 }
 
 /** Wires keyboard, touch and pointer input to the actions; held keys are read from the result. */
@@ -88,7 +88,7 @@ export function bindControls(scene: Phaser.Scene, actions: ControlActions): Cont
   });
   // [R] cycles RFC City Radio (GDD §25)
   keys.r.on('down', () => actions.cycleRadio());
-  // [Y] emergency quick repair (also works via 503 Garage or 200OK cheat)
-  keys.y.on('down', () => actions.quickRepair());
+  // [Y] paid roadside repair (the 503 Garage and the 200OK code work too)
+  keys.y.on('down', () => actions.repair());
   return keys;
 }

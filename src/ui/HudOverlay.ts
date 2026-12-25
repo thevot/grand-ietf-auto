@@ -913,9 +913,17 @@ export class HudOverlay {
       this.renderVehicleStats(snap.nearbyVehicleSpec);
     }
 
-    if (snap.mode === 'driving' && snap.integrity <= 0) {
+    const repair = snap.mode === 'driving' ? snap.roadsideRepair : null;
+    const repairOffer = repair && repair.cost > 0 ? `REPAIR $${repair.cost}` : 'FREE PATCH';
+    if (repair?.inProgress) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
-      setText(this.driftBadgeEl, '500 WRECKED · [Y] REPAIR');
+      setText(this.driftBadgeEl, repair.cost > 0 ? `REPAIRING · $${repair.cost}` : 'REPAIRING · FREE');
+    } else if (snap.mode === 'driving' && snap.integrity <= 0) {
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, repair ? `500 WRECKED · [Y] ${repairOffer}` : '500 WRECKED');
+    } else if (repair) {
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, `[Y] ${repairOffer}`);
     } else if (snap.isSwimming) {
       setStyle(this.driftBadgeEl, 'display', 'inline-block');
       setText(this.driftBadgeEl, 'SWIMMING');
