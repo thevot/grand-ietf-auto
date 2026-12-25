@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GAME_CONFIG } from '../src/core/Config';
 import { loadVehicleSpecs } from '../src/core/ContentLoader';
 import type { VehicleSpec } from '../src/schemas/vehicle';
-import { calculateImpactDamage, computeDrivingStep } from '../src/world/DrivingPhysics';
+import { calculateImpactDamage, computeDrivingStep, type DriveInput } from '../src/world/DrivingPhysics';
 import { computeHeadingDrive, createHeadingDriveState, HEADING_DRIVE } from '../src/world/headingDrive';
 
 const DEG = Math.PI / 180;
@@ -26,11 +26,13 @@ interface Drive {
   y?: number;
   walls?: Wall[];
   seconds?: number;
+  /** Below 1 for soft ground. */
+  speedFactor?: number;
 }
 
 /** Drives a car facing east with the stick held, against the real driving physics. */
 function drive(spec: VehicleSpec, options: Drive) {
-  const { push = 1, handbrake = false, walls = [], seconds = 6 } = options;
+  const { push = 1, handbrake = false, walls = [], seconds = 6, speedFactor = 1 } = options;
   const at = typeof options.stick === 'number' ? () => options.stick as number : options.stick;
   let car = { x: options.x ?? 0, y: options.y ?? 0, vx: options.speed ?? 0, vy: 0, angle: 0 };
   let state = createHeadingDriveState();
@@ -40,6 +42,7 @@ function drive(spec: VehicleSpec, options: Drive) {
   /** After each step: the angle still to turn, and the speed along the nose. */
   const offs: number[] = [];
   const forwards: number[] = [];
+  const inputs: DriveInput[] = [];
 
   for (let step = 0; step < seconds * 60; step++) {
     const target = at(step) * DEG;
@@ -50,11 +53,18 @@ function drive(spec: VehicleSpec, options: Drive) {
       spec,
       handbrake,
       airborne: false,
-      speedFactor: 1,
+      speedFactor,
       dtMs: GAME_CONFIG.FIXED_DT_MS,
     });
     state = out.state;
-    const next = computeDrivingStep({ ...car, spec, input: out.input, airborne: false });
+    inputs.push(out.input);
+    const next = computeDrivingStep({
+      ...car,
+      spec,
+      input: out.input,
+      airborne: false,
+      surfaceSpeedFactor: speedFactor,
+    });
     driftPoints += pointsOfStep(next);
     car = {
       angle: next.angle,
@@ -72,7 +82,8 @@ function drive(spec: VehicleSpec, options: Drive) {
     if (arrived === null && off < 5 * DEG && along > 1) arrived = (step + 1) / 60;
   }
 
-  return { car, arrived, offs, forwards, hardestHit, driftPoints, speed: Math.hypot(car.vx, car.vy) };
+  const speed = Math.hypot(car.vx, car.vy);
+  return { car, arrived, offs, forwards, inputs, hardestHit, driftPoints, speed };
 }
 
 function pointsOfStep(step: { isDrifting: boolean; driftIntensity: number }): number {
@@ -157,6 +168,33 @@ describe.each(loadVehicleSpecs().map((spec) => [spec.name, spec] as const))('hea
     const { car } = drive(spec, { stick: (step) => (step % 2 ? 174 : -174), seconds: 3 });
     expect(Math.cos(car.angle)).toBeLessThan(-0.98);
     expect(car.vx).toBeLessThan(-1);
+  });
+
+  // Heading a little to one side first, then the stick goes behind, a little to the other side.
+  it('turns the short way round when the stick is flicked behind', () => {
+    const { offs } = drive(spec, { stick: (step) => (step < 30 ? -10 : 160), seconds: 4 });
+    const growth = offs.slice(31).map((off, i) => off - offs[30 + i]!);
+    expect(Math.max(...growth)).toBeLessThan(0.01);
+  });
+
+  it('drives like a held accelerator at full push, onto sand too', () => {
+    const { inputs } = drive(spec, { stick: 0, speed: spec.maxSpeed, speedFactor: 0.85, seconds: 1 });
+    for (const input of inputs) {
+      expect(input).toEqual({ throttle: 1, brake: 0, steer: 0, handbrake: false });
+    }
+  });
+
+  // The stop lights follow the brake: on to stop and to reverse, off again to drive away.
+  it('does not blink the stop lights while turning back', () => {
+    for (const speed of [0, spec.maxSpeed]) {
+      for (const push of [0.5, 1]) {
+        const { inputs } = drive(spec, { stick: 180, speed, push });
+        const switches = inputs.filter(
+          (input, i) => i > 0 && input.brake > 0 !== inputs[i - 1]!.brake > 0,
+        );
+        expect(switches.length).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   it('stops in a straight line before turning back', () => {

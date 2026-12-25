@@ -18,7 +18,7 @@ export const HEADING_DRIVE = {
   keepSide: 150 * DEG,
   /** Below this forward speed the car may start to reverse. */
   crawlSpeed: 1,
-  /** Speed of the manoeuvre: a hit under 3.4 does no damage. Reverse leaves room for one more step. */
+  /** Speeds of the manoeuvre, forwards and back: a hit under 3.4 does no damage. */
   manoeuvreSpeed: 3,
   reverseSpeed: 2.7,
   /** Sharp turns are taken at the speed that turns within about this radius. */
@@ -44,13 +44,23 @@ export interface HeadingDriveState {
   reversing: boolean;
   /** Which way round it last turned: -1 or 1, and 0 before the first step. */
   side: number;
+  /** At the last step the push was behind the car. */
+  behind: boolean;
   otherGearMs: number;
   blockedMs: number;
   blockedAt: { x: number; y: number } | null;
 }
 
 export function createHeadingDriveState(): HeadingDriveState {
-  return { turningBack: false, reversing: false, side: 0, otherGearMs: 0, blockedMs: 0, blockedAt: null };
+  return {
+    turningBack: false,
+    reversing: false,
+    side: 0,
+    behind: false,
+    otherGearMs: 0,
+    blockedMs: 0,
+    blockedAt: null,
+  };
 }
 
 export interface HeadingDriveParams {
@@ -82,7 +92,8 @@ export function computeHeadingDrive(
   const toTurn = wrapAngle(Math.atan2(stick.y, stick.x) - angle);
   const off = Math.abs(toTurn);
   const forward = vx * Math.cos(angle) + vy * Math.sin(angle);
-  const side = off > T.keepSide && state.side !== 0 ? state.side : Math.sign(toTurn) || 1;
+  // The side is kept only once the push is behind: a flick from ahead still turns the short way.
+  const side = off > T.keepSide && state.behind ? state.side : Math.sign(toTurn) || 1;
 
   // The handbrake is the player's own way round: no manoeuvre while it is held.
   const turningBack = !handbrake && (off > T.turnBack || (state.turningBack && off > T.aligned));
@@ -107,13 +118,17 @@ export function computeHeadingDrive(
     // The handbrake overrides the brake; the throttle keeps a slide going while steering.
     throttle = 1;
   } else if (reversing) {
-    brake = -forward < Math.min(spec.reverseSpeed * speedFactor * share, T.reverseSpeed) ? 1 : 0;
+    const wanted = Math.min(spec.reverseSpeed * speedFactor * share, T.reverseSpeed);
+    // Gradual, like the throttle: an on and off brake would blink the stop lights.
+    brake = clamp((wanted * 1.02 + forward) / (spec.acceleration * 0.72), 0, 1);
   } else {
     const corner = Math.min(top, T.cornerRadius * spec.turnRate);
     const sharpness = clamp((off - T.cornerFrom) / (T.cornerAt - T.cornerFrom), 0, 1);
     let wanted = Math.min(top * share, top + (corner - top) * sharpness);
     if (turningBack) wanted = stopping ? 0 : Math.min(wanted, T.manoeuvreSpeed);
-    if (forward > wanted + 0.5) brake = 1;
+    // With nothing holding it back it is a held accelerator: the physics sets the speed, also on sand.
+    if (!turningBack && wanted >= top) throttle = 1;
+    else if (forward > wanted + 0.5) brake = 1;
     else throttle = clamp((wanted * 1.02 - forward) / (spec.acceleration * speedFactor), 0, 1);
   }
 
@@ -152,6 +167,7 @@ export function computeHeadingDrive(
       turningBack,
       reversing,
       side,
+      behind: off > T.turnBack,
       otherGearMs,
       blockedMs,
       blockedAt: wedged ? state.blockedAt : { x, y },
