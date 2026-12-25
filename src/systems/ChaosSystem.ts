@@ -25,9 +25,13 @@ export class ChaosSystem {
   private static readonly COMBO_WINDOW_MS = 5500;
   private static readonly MAX_MULTIPLIER = 8;
 
-  constructor(bus: EventBus, save: SaveSystem) {
+  /** False once gameplay cheats have been used: personal bests stop being recorded (GDD §21). */
+  private readonly recordsAllowed: () => boolean;
+
+  constructor(bus: EventBus, save: SaveSystem, recordsAllowed: () => boolean = () => true) {
     this.bus = bus;
     this.save = save;
+    this.recordsAllowed = recordsAllowed;
 
     this.unsubs.push(
       bus.on('drift:ended', ({ points }) => {
@@ -107,7 +111,7 @@ export class ChaosSystem {
     const cashAwarded = Math.max(5, Math.min(400, Math.round(totalPoints * 0.08)));
 
     const prevBest = this.save.getData().records.bestComboScore;
-    const isNewRecord = totalPoints > prevBest;
+    const isNewRecord = this.recordsAllowed() && totalPoints > prevBest;
     if (isNewRecord) {
       this.save.update((draft) => {
         draft.records.bestComboScore = totalPoints;

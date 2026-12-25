@@ -25,8 +25,9 @@ export class AchievementSystem {
         if (kind === 'coffee_machine' || kind === 'cafe_418') this.unlock('request-for-coffee');
         if (kind === 'phone_booth') this.unlock('dial-up-nostalgia');
       }),
-      bus.on('world:reset', () => {
-        this.unlock('home-127');
+      bus.on('world:reset', ({ reason }) => {
+        // Wiping the save is not a visit home.
+        if (reason === 'home') this.unlock('home-127');
       }),
       bus.on('vehicle:entered', ({ hijacked }) => {
         if (hijacked) this.unlock('grand-theft-auto');

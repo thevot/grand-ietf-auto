@@ -114,7 +114,7 @@ describe('Phase 2: Standards Track rank', () => {
     expect(ranks).toEqual(['WG DRAFT']);
 
     save.reset();
-    bus.emit('world:reset', {});
+    bus.emit('world:reset', { reason: 'progress-reset' });
     expect(progression.getRank().name).toBe('INDIVIDUAL DRAFT');
     publish(save, 'hello-world', 'whats-the-address');
     completed(bus, 'whats-the-address', false, false);

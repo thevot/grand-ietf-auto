@@ -334,7 +334,7 @@ export class HudOverlay {
     resetBtn.type = 'button';
     resetBtn.title = 'Teleport home to 127.0.0.1';
     resetBtn.addEventListener('click', () => {
-      this.deps.bus.emit('world:reset', {});
+      this.deps.bus.emit('world:reset', { reason: 'home' });
       resetBtn.blur();
     });
 
@@ -498,7 +498,7 @@ export class HudOverlay {
           activeMission: null,
         });
         deps.onResetWorldBeacons();
-        deps.bus.emit('world:reset', {});
+        deps.bus.emit('world:reset', { reason: 'progress-reset' });
         deps.bus.emit('toast:show', { message: 'SAVE DATA RESET · FRESH START AT 127.0.0.1' });
       },
       onClose: () => this.setActiveModal('menu'),

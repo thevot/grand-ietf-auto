@@ -42,9 +42,13 @@ export class WantedSystem {
   private static readonly MIN_ARREST_STARS = 2;
   private static readonly PUNCH_HEAT_CAP = 2.0;
 
-  constructor(bus: EventBus, save: SaveSystem) {
+  /** False once gameplay cheats have been used: personal bests stop being recorded (GDD §21). */
+  private readonly recordsAllowed: () => boolean;
+
+  constructor(bus: EventBus, save: SaveSystem, recordsAllowed: () => boolean = () => true) {
     this.bus = bus;
     this.save = save;
+    this.recordsAllowed = recordsAllowed;
 
     this.unsubs.push(
       bus.on('vehicle:entered', ({ hijacked }) => {
@@ -202,7 +206,7 @@ export class WantedSystem {
     const bonusPoints = maxStars * 250 + Math.round(durationSec * 8);
 
     // Save longest chase record
-    if (durationSec > this.save.getData().records.longestChaseSeconds) {
+    if (this.recordsAllowed() && durationSec > this.save.getData().records.longestChaseSeconds) {
       this.save.update((draft) => {
         draft.records.longestChaseSeconds = durationSec;
         return draft;

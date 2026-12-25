@@ -80,7 +80,8 @@ export interface GameEventMap {
     onFootControlMode: 'tank' | 'screen';
     showDebug: boolean;
   };
-  'world:reset': Record<string, never>;
+  /** `home`: the player went back to 127.0.0.1. `progress-reset`: the save was wiped. */
+  'world:reset': { reason: 'home' | 'progress-reset' };
 }
 
 export type GameEventName = keyof GameEventMap;

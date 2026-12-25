@@ -153,3 +153,26 @@ describe('SpontaneousEventSystem', () => {
     expect(ended).toEqual(['packet_storm']);
   });
 });
+
+describe('records after gameplay cheats (GDD §21)', () => {
+  it('still pays the combo and the escape, but records neither', () => {
+    const bus = new EventBus();
+    const save = new SaveSystem(memStorage());
+    const chaos = new ChaosSystem(bus, save, () => false);
+    const wanted = new WantedSystem(bus, save, () => false);
+    const economy = new EconomySystem(bus, save);
+    const initialMoney = economy.getBalance();
+    let escaped = 0;
+    bus.on('wanted:escaped', ({ bonusPoints }) => (escaped = bonusPoints));
+
+    bus.emit('drift:ended', { vehicleId: 'udp-buggy', points: 100, durationMs: 800 });
+    chaos.step(6000);
+    bus.emit('patrol:rammed', { impactSpeed: 6 });
+    for (let i = 0; i < 60; i++) wanted.step(500, false, false);
+
+    expect(economy.getBalance()).toBeGreaterThan(initialMoney);
+    expect(escaped).toBeGreaterThan(0);
+    expect(save.getData().records.bestComboScore).toBe(0);
+    expect(save.getData().records.longestChaseSeconds).toBe(0);
+  });
+});

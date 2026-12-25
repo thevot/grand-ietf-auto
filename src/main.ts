@@ -43,13 +43,14 @@ function bootstrap(): void {
   const audio = new SynthAudio(initialSave.settings.muted, initialSave.settings.sfxVolume);
   const radio = new RadioEngine(bus, initialSave.settings.muted, initialSave.settings.radioVolume);
 
-  const wanted = new WantedSystem(bus, save);
-  const chaos = new ChaosSystem(bus, save);
+  const cheats = new CheatEngine(bus);
+  const recordsAllowed = () => !cheats.hasUsedGameplayCheats();
+  const wanted = new WantedSystem(bus, save, recordsAllowed);
+  const chaos = new ChaosSystem(bus, save, recordsAllowed);
   const economy = new EconomySystem(bus, save);
   const cityEvents = new SpontaneousEventSystem(bus);
   const rfcDex = new RfcDexSystem(bus, save);
   const achievements = new AchievementSystem(bus, save);
-  const cheats = new CheatEngine(bus);
   const missions = new MissionEngine(bus, save);
   const dispatcher = new DispatcherSystem(bus, save);
   const progression = new ProgressionSystem(bus, save, economy);
