@@ -20,6 +20,7 @@ export class ChaosSystem {
   private multiplier = 1;
   private timerMs = 0;
   private lastAction: string | null = null;
+  private mayhem = false;
   private readonly unsubs: (() => void)[] = [];
 
   private static readonly COMBO_WINDOW_MS = 5500;
@@ -69,7 +70,7 @@ export class ChaosSystem {
     return {
       score: this.score,
       multiplier: this.multiplier,
-      timerRatio: this.score > 0 ? Math.max(0, this.timerMs / ChaosSystem.COMBO_WINDOW_MS) : 0,
+      timerRatio: this.score > 0 ? Math.max(0, this.timerMs / this.comboWindowMs()) : 0,
       lastAction: this.lastAction,
     };
   }
@@ -79,16 +80,29 @@ export class ChaosSystem {
     if (this.score > 0 && bumpMultiplier) {
       this.multiplier = Math.min(ChaosSystem.MAX_MULTIPLIER, this.multiplier + 1);
     }
-    this.score += basePoints;
-    this.timerMs = ChaosSystem.COMBO_WINDOW_MS;
-    this.lastAction = `+${basePoints} ${label}`;
+    const points = this.mayhem ? basePoints * 2 : basePoints;
+    this.score += points;
+    this.timerMs = this.comboWindowMs();
+    this.lastAction = `+${points} ${label}`;
 
     this.bus.emit('chaos:action', {
       label,
-      basePoints,
+      basePoints: points,
       totalScore: this.score * this.multiplier,
       multiplier: this.multiplier,
     });
+  }
+
+  /** MAYHEM code: every action is worth double and the combo lasts twice as long. */
+  setMayhem(active: boolean): void {
+    if (active === this.mayhem) return;
+    this.mayhem = active;
+    // The combo under way keeps the same share of its time.
+    this.timerMs = active ? this.timerMs * 2 : this.timerMs / 2;
+  }
+
+  private comboWindowMs(): number {
+    return ChaosSystem.COMBO_WINDOW_MS * (this.mayhem ? 2 : 1);
   }
 
   cancelCombo(): void {

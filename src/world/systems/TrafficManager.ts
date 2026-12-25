@@ -35,6 +35,7 @@ export class TrafficManager {
   private readonly dialogues = loadDialogues();
   private packetStormActive = false;
   private routingLoopActive = false;
+  private legacyActive = false;
 
   setPacketStorm(active: boolean): void {
     this.packetStormActive = active;
@@ -42,6 +43,11 @@ export class TrafficManager {
 
   setRoutingLoop(active: boolean): void {
     this.routingLoopActive = active;
+  }
+
+  /** LEGACY code: the other drivers crawl. */
+  setLegacy(active: boolean): void {
+    this.legacyActive = active;
   }
 
   constructor(scene: Phaser.Scene, roadGraph: RoadGraph, callbacks: TrafficCallbacks) {
@@ -246,7 +252,8 @@ export class TrafficManager {
 
       let throttle = 0;
       let brake = 0;
-      const targetSpeed = this.packetStormActive ? agent.cruiseSpeed * 1.32 : agent.cruiseSpeed;
+      const pace = (this.packetStormActive ? 1.32 : 1) * (this.legacyActive ? 0.45 : 1);
+      const targetSpeed = agent.cruiseSpeed * pace;
       if (v.isWrecked()) {
         brake = speed > 0.2 ? 1 : 0;
       } else if (waterProbe === 'imminent') {

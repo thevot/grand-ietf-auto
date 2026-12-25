@@ -14,8 +14,13 @@ export const CHEAT_CATALOG: readonly CheatDefinition[] = [
   { code: 'PING', description: 'Sonar ping revealing nearby RFC beacons & landmarks.', altersGameplay: false },
   { code: 'RFC1149', description: 'Trigger a Pigeon Takeover in Packet Park.', altersGameplay: false },
   { code: 'IPV6', description: 'Toggle absurdly long IPv6 license plates on nearby cars.', altersGameplay: false },
+  { code: 'LOOPBACK', description: 'Return to where the active draft started.', altersGameplay: true },
+  { code: 'LEGACY', description: 'Legacy mode: the traffic crawls, in sepia, for 30s.', altersGameplay: true },
+  { code: 'MAYHEM', description: 'Double Chaos points and twice the combo time for 30s.', altersGameplay: true },
   { code: 'REBOOT', description: 'Clear Wanted stars and reset home motor pool.', altersGameplay: true },
+  { code: 'RUNNINGCODE', description: 'Running code: 25% faster for 15s.', altersGameplay: true },
   { code: 'MUSTNOT', description: 'Disable Wanted stars for 30 seconds.', altersGameplay: true },
+  { code: 'NOHATS', description: 'Toggle: nobody in the city wears a hat.', altersGameplay: false },
   { code: '1337', description: 'Toggle retro green-phosphor terminal display mode.', altersGameplay: false },
 ] as const;
 

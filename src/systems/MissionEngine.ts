@@ -86,6 +86,7 @@ export class MissionEngine {
   private elapsedMs = 0;
   private humMs = 0;
   private activeIsAdhoc = false;
+  private startPoint: { x: number; y: number } | null = null;
   private readonly dynamicWaypoints = new Map<string, MissionWaypoint>();
   private lastFailedMissionId: string | null = null;
   private sideOfferIndex = 0;
@@ -263,6 +264,11 @@ export class MissionEngine {
     return this.save.getData().completedMissions.includes(missionId);
   }
 
+  /** Where the player stood when the active draft began, if known. */
+  getStartPoint(): { x: number; y: number } | null {
+    return this.activeSpec ? this.startPoint : null;
+  }
+
   getActiveMission(): ActiveMissionSnapshot | null {
     if (!this.activeSpec) return null;
     return {
@@ -333,6 +339,10 @@ export class MissionEngine {
   ): boolean {
     this.activeSpec = spec;
     this.activeIsAdhoc = adhoc;
+    this.startPoint =
+      context?.startX !== undefined && context.startY !== undefined
+        ? { x: context.startX, y: context.startY }
+        : null;
     this.damageAccumulated = 0;
     this.elapsedMs = 0;
     this.humMs = 0;

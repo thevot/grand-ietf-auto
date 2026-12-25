@@ -1019,6 +1019,11 @@ body,
   border-color: var(--accent-cyan);
 }
 
+/* LEGACY code: the city like an old photograph. Before 1337, which must win when both are on. */
+#app.mode-legacy #game-container canvas {
+  filter: sepia(85%) contrast(0.95) brightness(1.02);
+}
+
 /* 1337 Cheat: Retro Green-Phosphor CRT Terminal Mode */
 #app.mode-1337 #game-container canvas {
   filter: sepia(100%) hue-rotate(72deg) saturate(260%) contrast(1.12);

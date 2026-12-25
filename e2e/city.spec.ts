@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
-import type { CheatCode } from '../src/core/EventBus';
 import { RFC_CITY_LAYOUT } from '../src/world/CityMap';
 import { expect, test } from './fixtures';
 import {
+  cheat,
   distance,
   enterCity,
   enterNearestCar,
@@ -16,9 +16,6 @@ import {
 } from './helpers';
 
 const HOME = RFC_CITY_LAYOUT.playerStart;
-
-const cheat = (page: Page, code: CheatCode) =>
-  page.evaluate((value) => window.__rfcDev!.services.cheats.execute(value), code);
 
 const distanceFromHome = async (page: Page) => distance(await playerPosition(page), HOME);
 

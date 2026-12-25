@@ -3,10 +3,16 @@ import type { CheatCode } from '../../core/EventBus';
 import type { VehicleEntity } from '../entities/VehicleEntity';
 import type { WorldScene } from '../WorldScene';
 
+const RUNNING_CODE_BOOST = 1.25;
+
 /** What the console codes do to the world, and how long their effects last. */
 export class CheatEffects {
   private stealthMs = 0;
   private immunityMs = 0;
+  private legacyMs = 0;
+  private mayhemMs = 0;
+  private boostMs = 0;
+  private hatless = false;
   private ipv6PlatesEnabled = false;
   private retroTerminalEnabled = false;
   private ipv6Labels: Phaser.GameObjects.Text[] = [];
@@ -18,8 +24,22 @@ export class CheatEffects {
     return this.stealthMs > 0;
   }
 
+  /** Speed multiplier for the player, on foot or at the wheel. */
+  get speedBoost(): number {
+    return this.boostMs > 0 ? RUNNING_CODE_BOOST : 1;
+  }
+
   tick(dtMs: number): void {
     if (this.stealthMs > 0) this.stealthMs = Math.max(0, this.stealthMs - dtMs);
+    if (this.boostMs > 0) this.boostMs = Math.max(0, this.boostMs - dtMs);
+    if (this.legacyMs > 0) {
+      this.legacyMs = Math.max(0, this.legacyMs - dtMs);
+      if (this.legacyMs === 0) this.setLegacy(false);
+    }
+    if (this.mayhemMs > 0) {
+      this.mayhemMs = Math.max(0, this.mayhemMs - dtMs);
+      if (this.mayhemMs === 0) this.scene.services.chaos.setMayhem(false);
+    }
     if (this.immunityMs > 0) {
       this.immunityMs = Math.max(0, this.immunityMs - dtMs);
       if (this.scene.services.wanted.getSnapshot().stars > 0) {
@@ -86,6 +106,28 @@ export class CheatEffects {
           this.ipv6Labels = [];
         }
         break;
+      case 'LOOPBACK':
+        this.loopBack(px, py);
+        break;
+      case 'LEGACY':
+        this.legacyMs = 30000;
+        this.setLegacy(true);
+        this.scene.effects.speechBubble(px, py - 28, 'LEGACY MODE (30s)', '#e7bf6d');
+        break;
+      case 'MAYHEM':
+        this.mayhemMs = 30000;
+        this.scene.services.chaos.setMayhem(true);
+        this.scene.effects.speechBubble(px, py - 28, 'MAYHEM · DOUBLE CHAOS (30s)', '#ef6363');
+        break;
+      case 'RUNNINGCODE':
+        this.boostMs = 15000;
+        this.scene.effects.speechBubble(px, py - 28, 'RUNNING CODE · +25% SPEED (15s)', '#69d18c');
+        break;
+      case 'NOHATS':
+        this.hatless = !this.hatless;
+        this.scene.npcManager.setHatless(this.hatless);
+        this.scene.effects.speechBubble(px, py - 28, this.hatless ? 'HATS OFF!' : 'HATS BACK ON', '#f4eee3');
+        break;
       case 'REBOOT':
         this.scene.services.wanted.clearWanted();
         this.scene.patrolManager.resetPatrols(px, py);
@@ -104,6 +146,27 @@ export class CheatEffects {
     }
 
     this.scene.services.store.patch({ cheatsUsed: this.scene.services.cheats.hasUsedGameplayCheats() });
+  }
+
+  private setLegacy(active: boolean): void {
+    this.scene.trafficManager.setLegacy(active);
+    document.getElementById('app')?.classList.toggle('mode-legacy', active);
+  }
+
+  /** LOOPBACK code: back to where the active draft started, car included. */
+  private loopBack(px: number, py: number): void {
+    const start = this.scene.services.missions.getStartPoint();
+    if (!start) {
+      this.scene.effects.speechBubble(px, py - 28, 'NO ACTIVE DRAFT TO LOOP BACK TO', '#f4d35e');
+      return;
+    }
+    const { activeVehicle, player } = this.scene;
+    if (activeVehicle) {
+      activeVehicle.sprite.setPosition(start.x, start.y).setVelocity(0, 0).setAngularVelocity(0);
+    } else {
+      player.teleport(start.x, start.y, player.angle);
+    }
+    this.scene.effects.speechBubble(start.x, start.y - 28, 'LOOPBACK · BACK AT THE START', '#57d6e6');
   }
 
   /** Keeps the IPv6 plates (IPV6 code) floating over nearby vehicles. */

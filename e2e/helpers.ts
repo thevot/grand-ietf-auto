@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { GameEventName } from '../src/core/EventBus';
+import type { CheatCode, GameEventName } from '../src/core/EventBus';
 import { GAME_CONFIG } from '../src/core/Config';
 import { createDefaultSaveData, type SaveData } from '../src/schemas/save';
 import type { DevTestHook } from '../src/dev/testHook';
@@ -89,6 +89,11 @@ export async function enterNearestCar(page: Page): Promise<void> {
   await waitFrames(page);
   await page.keyboard.press('f');
   await page.waitForFunction(() => window.__rfcDev!.scene.getCurrentVehicleId() !== null);
+}
+
+/** Runs a cheat code as if typed in the console. */
+export async function cheat(page: Page, code: CheatCode) {
+  return page.evaluate((value) => window.__rfcDev!.services.cheats.execute(value), code);
 }
 
 /** Holds a key long enough for the game loop to act on it. */

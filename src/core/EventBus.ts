@@ -8,8 +8,13 @@ export type CheatCode =
   | 'PING'
   | 'RFC1149'
   | 'IPV6'
+  | 'LOOPBACK'
+  | 'LEGACY'
+  | 'MAYHEM'
   | 'REBOOT'
+  | 'RUNNINGCODE'
   | 'MUSTNOT'
+  | 'NOHATS'
   | '1337';
 
 export interface GameEventMap {

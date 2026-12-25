@@ -214,6 +214,7 @@ export class PlayerEntity {
     inWater = false,
     controlMode: 'tank' | 'screen' = 'tank',
     wantSprint = false,
+    speedBoost = 1,
   ): { justLanded: boolean; landedOnCar: boolean; movingInWater: boolean; sprinting: boolean } {
     if (this.hurtInvulnMs > 0) {
       this.hurtInvulnMs = Math.max(0, this.hurtInvulnMs - dtMs);
@@ -279,6 +280,7 @@ export class PlayerEntity {
       inWater: swimmingNow,
       sprinting: this.isSprinting,
       controlMode,
+      speedBoost,
     });
 
     this.facingAngle = step.angle;

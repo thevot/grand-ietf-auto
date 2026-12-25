@@ -76,7 +76,7 @@ export interface WorldSceneServices {
 export class WorldScene extends Phaser.Scene {
   readonly services: WorldSceneServices;
   private roadGraph!: RoadGraph;
-  private trafficManager!: TrafficManager;
+  trafficManager!: TrafficManager;
   patrolManager!: PatrolManager;
   npcManager!: NpcManager;
 
@@ -598,7 +598,8 @@ export class WorldScene extends Phaser.Scene {
       const surface = getSurfaceType(this.activeVehicle.x, this.activeVehicle.y);
       const surfaceSlipBoost = surface === 'sand' ? 1.07 : 1.0;
       const surfaceSpeedFactor = surface === 'sand' ? SAND_SPEED_FACTOR : 1;
-      const step = this.activeVehicle.step(input, dtMs, surfaceSlipBoost, surfaceSpeedFactor);
+      const speedFactor = surfaceSpeedFactor * this.cheatEffects.speedBoost;
+      const step = this.activeVehicle.step(input, dtMs, surfaceSlipBoost, speedFactor);
       // Dead engine brakes decisively to a halt instead of coasting forever at 0% WRECKED
       if (wrecked) {
         const b = this.activeVehicle.getBody();
@@ -784,6 +785,7 @@ export class WorldScene extends Phaser.Scene {
         playerInWater,
         effectiveControlMode,
         wantSprint,
+        this.cheatEffects.speedBoost,
       );
       isAirborne = this.player.jumpState.airborne;
       const pBody = this.player.sprite.body as MatterJS.BodyType;

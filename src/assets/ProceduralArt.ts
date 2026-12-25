@@ -105,7 +105,7 @@ function drawVehicleSprite(ctx: CanvasRenderingContext2D, spec: VehicleSpec): vo
 function drawTopDownHuman(
   ctx: CanvasRenderingContext2D,
   jacketColor: string,
-  hatColor: string,
+  hatColor: string | null,
   accentColor?: string,
 ): void {
   ctx.fillStyle = 'rgba(0,0,0,0.32)';
@@ -118,6 +118,7 @@ function drawTopDownHuman(
   }
   ctx.fillStyle = '#f2c9a0';
   ctx.fillRect(7, 5, 6, 8);
+  if (hatColor === null) return; // bare head (the NOHATS code)
   ctx.fillStyle = hatColor;
   ctx.fillRect(6, 5, 6, 8);
 }
@@ -215,6 +216,15 @@ export function generateProceduralAssets(
   });
   createPixelCanvas(scene, ASSET_KEYS.NPC_LEGACY, 16, 16, (ctx) => {
     drawTopDownHuman(ctx, '#9c6644', '#c9d1d9');
+  });
+  createPixelCanvas(scene, ASSET_KEYS.NPC_CITIZEN_BARE, 16, 16, (ctx) => {
+    drawTopDownHuman(ctx, '#6c8ea4', null);
+  });
+  createPixelCanvas(scene, ASSET_KEYS.NPC_ENGINEER_BARE, 16, 16, (ctx) => {
+    drawTopDownHuman(ctx, '#2f9e8f', null, '#f4eee3');
+  });
+  createPixelCanvas(scene, ASSET_KEYS.NPC_LEGACY_BARE, 16, 16, (ctx) => {
+    drawTopDownHuman(ctx, '#9c6644', null);
   });
 
   // Normal Pigeon (12x12)

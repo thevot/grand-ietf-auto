@@ -120,6 +120,8 @@ export interface OnFootInput {
   sprinting?: boolean;
   /** 'tank' = GTA 1 character-relative (default), 'screen' = directional accessibility option */
   controlMode?: 'tank' | 'screen';
+  /** Temporary speed multiplier (the RUNNINGCODE code). */
+  speedBoost?: number;
 }
 
 export interface OnFootStepResult {
@@ -218,11 +220,12 @@ export function stepFootJump(
  * Left/Right rotate facing angle; Up/Down move forward/backward along facing angle.
  */
 export function computeOnFootStep(input: OnFootInput): OnFootStepResult {
-  const speedMult = input.inWater
+  const gait = input.inWater
     ? FOOT_SWIM_MULTIPLIER
     : input.sprinting
       ? FOOT_SPRINT_MULTIPLIER
       : 1.0;
+  const speedMult = gait * (input.speedBoost ?? 1);
 
   if (input.controlMode === 'screen') {
     const mx = input.turnInput;

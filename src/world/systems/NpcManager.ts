@@ -68,6 +68,7 @@ export class NpcManager {
   private readonly callbacks: NpcCallbacks;
   private readonly dialogues = loadDialogues();
   private readonly peds: PedestrianAgent[] = [];
+  private hatless = false;
   private readonly pigeons: PigeonAgent[] = [];
   private readonly extraEventPigeons: PigeonAgent[] = [];
   private pigeonTakeoverActive = false;
@@ -163,20 +164,29 @@ export class NpcManager {
     }
   }
 
+  /** NOHATS code: passers-by lose their hats, or get them back. */
+  setHatless(active: boolean): void {
+    this.hatless = active;
+    for (const ped of this.peds) ped.sprite.setTexture(this.pedestrianTexture(ped.archetype));
+  }
+
+  private pedestrianTexture(archetype: NpcArchetype): string {
+    const [hatted, bare] =
+      archetype === 'engineer'
+        ? [ASSET_KEYS.NPC_ENGINEER, ASSET_KEYS.NPC_ENGINEER_BARE]
+        : archetype === 'legacy'
+          ? [ASSET_KEYS.NPC_LEGACY, ASSET_KEYS.NPC_LEGACY_BARE]
+          : [ASSET_KEYS.NPC_CITIZEN, ASSET_KEYS.NPC_CITIZEN_BARE];
+    return this.hatless ? bare : hatted;
+  }
+
   spawnTemporaryPedestrian(x: number, y: number): void {
     if (this.peds.length >= GAME_CONFIG.MAX_PEDESTRIANS + 6) return;
     this.createPedestrian(x, y, 'citizen');
   }
 
   private createPedestrian(x: number, y: number, archetype: NpcArchetype): void {
-    const tex =
-      archetype === 'engineer'
-        ? ASSET_KEYS.NPC_ENGINEER
-        : archetype === 'legacy'
-          ? ASSET_KEYS.NPC_LEGACY
-          : ASSET_KEYS.NPC_CITIZEN;
-
-    const sprite = this.scene.add.image(x, y, tex).setDepth(21);
+    const sprite = this.scene.add.image(x, y, this.pedestrianTexture(archetype)).setDepth(21);
     const angle = Math.random() * Math.PI * 2;
     this.peds.push({
       sprite,
