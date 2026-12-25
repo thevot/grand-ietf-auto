@@ -37,12 +37,14 @@ export class CheatConsoleModal {
     );
 
     this.logEl = el('div', 'hud-console-log');
+    this.logEl.setAttribute('role', 'log');
     this.appendLine('RFC City Interactive Terminal v0.4 — Type HELP for available codes.', 'info');
 
     const form = el('form', 'hud-console-form');
     const promptPrefix = el('span', 'hud-console-prefix', 'courier@127.0.0.1:~$');
     this.inputEl = el('input', 'hud-console-input');
     this.inputEl.type = 'text';
+    this.inputEl.setAttribute('aria-label', 'Cheat code');
     this.inputEl.placeholder = 'Try: HELP, PING, 418, IPV6, RFC1149, 1337...';
     this.inputEl.autocomplete = 'off';
     this.inputEl.spellcheck = false;

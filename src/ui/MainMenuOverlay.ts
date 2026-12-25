@@ -161,6 +161,11 @@ export class MainMenuOverlay {
     this.element.append(card);
   }
 
+  /** Puts keyboard focus on Play / Resume. */
+  focusPrimary(): void {
+    this.playBtn.focus();
+  }
+
   setOpen(open: boolean, isPause = false): void {
     this.element.classList.toggle('hud-modal--open', open);
     if (open) {

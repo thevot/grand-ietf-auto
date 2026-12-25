@@ -62,6 +62,7 @@ export class SettingsModal {
     const sfxCtrl = el('div', 'hud-setting-ctrl');
     this.sfxSlider = el('input', 'hud-slider');
     this.sfxSlider.type = 'range';
+    this.sfxSlider.setAttribute('aria-label', 'Sound effects volume');
     this.sfxSlider.min = '0';
     this.sfxSlider.max = '100';
     this.sfxValEl = el('span', 'hud-setting-val', '70%');
@@ -81,6 +82,7 @@ export class SettingsModal {
     const radioCtrl = el('div', 'hud-setting-ctrl');
     this.radioSlider = el('input', 'hud-slider');
     this.radioSlider.type = 'range';
+    this.radioSlider.setAttribute('aria-label', 'Radio volume');
     this.radioSlider.min = '0';
     this.radioSlider.max = '100';
     this.radioValEl = el('span', 'hud-setting-val', '60%');

@@ -14,6 +14,8 @@ import type { ProgressionSystem } from '../systems/ProgressionSystem';
 import type { RfcDexSystem } from '../systems/RfcDexSystem';
 import { computeRoadRoute, type NavRoute } from '../world/NavigationRouter';
 import { CheatConsoleModal } from './CheatConsoleModal';
+import { markDialog, trapTab } from './dialog';
+import { setClass, setStyle, setText } from './domPatch';
 import { MainMenuOverlay } from './MainMenuOverlay';
 import { renderCityMapCanvas } from './MinimapRenderer';
 import { MissionBoardModal } from './MissionBoardModal';
@@ -101,6 +103,13 @@ export class HudOverlay {
   private readonly pagerTitleEl: HTMLElement;
   private readonly pagerBodyEl: HTMLElement;
   private pagerTimer: number | null = null;
+  /** Screen readers hear only what goes through here, not every HUD refresh. */
+  private readonly announcerEl: HTMLElement;
+  private readonly focusMemory = new Map<ActiveModal, HTMLElement>();
+  private fpsShownAt = 0;
+  private vehicleStatsKey = '';
+  private objectivesKey = '';
+  private recordsKey = '';
   private readonly toastStackEl: HTMLElement;
   private readonly recordsEl: HTMLElement;
   private readonly minimapCardEl: HTMLElement;
@@ -302,6 +311,7 @@ export class HudOverlay {
     this.consoleBtn = el('button', 'hud-btn', '~');
     this.consoleBtn.type = 'button';
     this.consoleBtn.title = 'Developer Console [`]';
+    this.consoleBtn.setAttribute('aria-label', 'Cheat console');
     this.consoleBtn.addEventListener('click', () => {
       this.toggleModal('console');
       this.consoleBtn.blur();
@@ -317,6 +327,7 @@ export class HudOverlay {
     this.muteBtn = el('button', 'hud-btn', '🔊');
     this.muteBtn.type = 'button';
     this.muteBtn.title = 'Toggle SFX & Radio Mute';
+    this.muteBtn.setAttribute('aria-label', 'Mute sound');
     this.muteBtn.addEventListener('click', () => {
       const nextMuted = !this.deps.store.getState().settings.muted;
       this.deps.audio.setMuted(nextMuted);
@@ -333,6 +344,7 @@ export class HudOverlay {
     const resetBtn = el('button', 'hud-btn', '🏠');
     resetBtn.type = 'button';
     resetBtn.title = 'Teleport home to 127.0.0.1';
+    resetBtn.setAttribute('aria-label', 'Go home to 127.0.0.1');
     resetBtn.addEventListener('click', () => {
       this.deps.bus.emit('world:reset', { reason: 'home' });
       resetBtn.blur();
@@ -519,6 +531,9 @@ export class HudOverlay {
     this.pagerBodyEl = el('div', 'hud-pager-body');
     this.pagerEl.append(this.pagerTitleEl, this.pagerBodyEl);
 
+    this.announcerEl = el('div', 'hud-sr-only');
+    this.announcerEl.setAttribute('aria-live', 'polite');
+
     this.touchControls = new TouchControlsOverlay();
     this.root.append(
       topRow,
@@ -534,7 +549,16 @@ export class HudOverlay {
       this.settingsModal.element,
       this.mainMenuOverlay.element,
       this.bustedOverlayEl,
+      this.announcerEl,
     );
+    markDialog(this.fullMapModalEl, 'City map');
+    markDialog(this.rfcDexModal.element, 'RFC Dex and achievements');
+    markDialog(this.cheatConsoleModal.element, 'Cheat console');
+    markDialog(this.missionBoardModal.element, 'Mission board');
+    markDialog(this.shopModal.element, 'Garage tuning shop');
+    markDialog(this.settingsModal.element, 'Settings and accessibility');
+    markDialog(this.mainMenuOverlay.element, 'Main menu');
+    this.mainMenuOverlay.focusPrimary();
 
     this.onKeyDown = (e: KeyboardEvent) => {
       const inInput =
@@ -576,8 +600,11 @@ export class HudOverlay {
       }
 
       if (e.key === 'Tab') {
-        // In a window, Tab moves between its controls; in play it opens the Dex.
-        if (this.activeModal === 'none') {
+        // In a window, Tab cycles through its controls; in play it opens the Dex.
+        const dialog = this.dialogFor(this.activeModal);
+        if (dialog) {
+          trapTab(dialog, e);
+        } else {
           e.preventDefault();
           this.toggleModal('dex');
         }
@@ -601,6 +628,7 @@ export class HudOverlay {
       this.bustedFineEl.textContent =
         fine > 0 ? `PROTOCOL FINE: -$${fine} · ALL DISCOVERIES PRESERVED` : 'ALL DISCOVERIES PRESERVED';
       this.bustedOverlayEl.classList.add('hud-busted-overlay--open');
+      this.announceOverlay();
       window.setTimeout(() => {
         this.bustedOverlayEl.classList.remove('hud-busted-overlay--open');
       }, 2550);
@@ -624,10 +652,16 @@ export class HudOverlay {
           ? `CLINIC RECONNECT: -$${fine} · ALL DISCOVERIES PRESERVED`
           : 'ALL DISCOVERIES PRESERVED';
       this.bustedOverlayEl.classList.add('hud-busted-overlay--open');
+      this.announceOverlay();
       window.setTimeout(() => {
         this.bustedOverlayEl.classList.remove('hud-busted-overlay--open');
       }, 2500);
     });
+  }
+
+  private announceOverlay(): void {
+    const lines = [this.bustedTitleEl, this.bustedSubEl, this.bustedFineEl];
+    this.announce(lines.map((line) => line.textContent).join('. '));
   }
 
   private closeSubmodal(): void {
@@ -648,8 +682,58 @@ export class HudOverlay {
     this.setActiveModal(target);
   }
 
+  private dialogFor(modal: ActiveModal): HTMLElement | null {
+    switch (modal) {
+      case 'none':
+        return null;
+      case 'map':
+        return this.fullMapModalEl;
+      case 'dex':
+        return this.rfcDexModal.element;
+      case 'console':
+        return this.cheatConsoleModal.element;
+      case 'missions':
+        return this.missionBoardModal.element;
+      case 'shop':
+        return this.shopModal.element;
+      case 'settings':
+        return this.settingsModal.element;
+      case 'menu':
+        return this.mainMenuOverlay.element;
+    }
+  }
+
+  /** Notes which control had focus, so that returning to this window can restore it. */
+  private rememberFocus(): void {
+    const dialog = this.dialogFor(this.activeModal);
+    const focused = document.activeElement;
+    if (dialog && focused instanceof HTMLElement && focused !== dialog && dialog.contains(focused)) {
+      this.focusMemory.set(this.activeModal, focused);
+    }
+  }
+
+  private moveFocus(next: ActiveModal): void {
+    const dialog = this.dialogFor(next);
+    if (!dialog) {
+      // Back to play: a focused HUD button would be pressed again by Space.
+      this.focusMemory.clear();
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && this.root.contains(focused)) focused.blur();
+      return;
+    }
+    const remembered = this.focusMemory.get(next);
+    if (remembered && dialog.contains(remembered) && remembered.getClientRects().length > 0) {
+      remembered.focus();
+    } else if (next === 'menu') {
+      this.mainMenuOverlay.focusPrimary();
+    } else {
+      dialog.focus();
+    }
+  }
+
   private setActiveModal(next: ActiveModal): void {
     const wasPlaying = this.activeModal === 'none';
+    this.rememberFocus();
     if (next === 'none') {
       this.hasEnteredGame = true;
       this.returnToMenuOnClose = false;
@@ -677,6 +761,7 @@ export class HudOverlay {
     // then genuinely freeze simulation whenever paused or inspecting modals in-game.
     const freezeSimulation = next !== 'none' && this.hasEnteredGame;
     this.deps.onModalToggle(next !== 'none', freezeSimulation);
+    this.moveFocus(next);
   }
 
   private renderKeysLegend(
@@ -737,11 +822,10 @@ export class HudOverlay {
 
   private renderVehicleStats(spec: VehicleSpec | null): void {
     if (!spec) {
-      this.vehicleStatsEl.style.display = 'none';
+      setStyle(this.vehicleStatsEl, 'display', 'none');
       return;
     }
-    this.vehicleStatsEl.style.display = 'grid';
-    this.vehicleStatsEl.replaceChildren();
+    setStyle(this.vehicleStatsEl, 'display', 'grid');
 
     const speedPct = Math.round((spec.maxSpeed / 14) * 100);
     const accelPct = Math.round((spec.acceleration / 0.56) * 100);
@@ -754,6 +838,11 @@ export class HudOverlay {
       ['STR', Math.min(100, Math.max(15, steerPct))],
       ['GRP', Math.min(100, Math.max(15, gripPct))],
     ];
+
+    const key = rows.join('|');
+    if (key === this.vehicleStatsKey) return;
+    this.vehicleStatsKey = key;
+    this.vehicleStatsEl.replaceChildren();
 
     for (const [label, pct] of rows) {
       const cell = el('div', 'hud-stat-cell');
@@ -768,121 +857,137 @@ export class HudOverlay {
   }
 
   private render(snap: HudSnapshot): void {
-    this.zoneTitleEl.textContent = snap.zoneName;
-    this.rankEl.textContent = snap.rankLabel;
+    setText(this.zoneTitleEl, snap.zoneName);
+    setText(this.rankEl, snap.rankLabel);
 
     if (snap.mode === 'driving' && snap.vehicleSpec) {
-      this.vehicleSubEl.textContent = `${snap.vehicleSpec.name.toUpperCase()} · ${snap.vehicleSpec.protocolTag}`;
-      this.speedValueEl.textContent = String(snap.speedKmh);
-      this.integrityWrapEl.style.display = 'block';
-      this.footVitalsWrapEl.style.display = 'none';
+      const { name, protocolTag } = snap.vehicleSpec;
+      setText(this.vehicleSubEl, `${name.toUpperCase()} · ${protocolTag}`);
+      setText(this.speedValueEl, String(snap.speedKmh));
+      setStyle(this.integrityWrapEl, 'display', 'block');
+      setStyle(this.footVitalsWrapEl, 'display', 'none');
 
       const pct = Math.max(0, Math.min(100, Math.round((snap.integrity / snap.maxIntegrity) * 100)));
-      this.integrityTextEl.textContent = pct === 0 ? '0% WRECKED' : `${pct}%`;
-      this.integrityFillEl.style.width = `${pct}%`;
-      this.integrityFillEl.className =
+      setText(this.integrityTextEl, pct === 0 ? '0% WRECKED' : `${pct}%`);
+      setStyle(this.integrityFillEl, 'width', `${pct}%`);
+      setClass(
+        this.integrityFillEl,
         pct <= 30
           ? 'hud-bar-fill hud-bar-fill--crit'
           : pct <= 60
             ? 'hud-bar-fill hud-bar-fill--warn'
-            : 'hud-bar-fill';
+            : 'hud-bar-fill',
+      );
       this.renderVehicleStats(snap.vehicleSpec);
     } else {
-      this.vehicleSubEl.textContent = snap.nearbyVehicleSpec
-        ? `NEAR ${snap.nearbyVehicleSpec.name.toUpperCase()} · ${snap.nearbyVehicleSpec.protocolTag}`
-        : `ON FOOT · ${snap.zoneSubtitle}`;
-      this.speedValueEl.textContent = String(snap.speedKmh);
-      this.integrityWrapEl.style.display = 'none';
-      this.footVitalsWrapEl.style.display = 'block';
+      setText(
+        this.vehicleSubEl,
+        snap.nearbyVehicleSpec
+          ? `NEAR ${snap.nearbyVehicleSpec.name.toUpperCase()} · ${snap.nearbyVehicleSpec.protocolTag}`
+          : `ON FOOT · ${snap.zoneSubtitle}`,
+      );
+      setText(this.speedValueEl, String(snap.speedKmh));
+      setStyle(this.integrityWrapEl, 'display', 'none');
+      setStyle(this.footVitalsWrapEl, 'display', 'block');
 
       const hpPct = Math.max(0, Math.min(100, Math.round((snap.playerHp / snap.playerMaxHp) * 100)));
-      this.hpTextEl.textContent = `${hpPct}%`;
-      this.hpFillEl.style.width = `${hpPct}%`;
-      this.hpFillEl.className =
+      setText(this.hpTextEl, `${hpPct}%`);
+      setStyle(this.hpFillEl, 'width', `${hpPct}%`);
+      setClass(
+        this.hpFillEl,
         hpPct <= 30
           ? 'hud-bar-fill hud-bar-fill--crit'
           : hpPct <= 60
             ? 'hud-bar-fill hud-bar-fill--warn'
-            : 'hud-bar-fill';
+            : 'hud-bar-fill',
+      );
 
       const stamPct = Math.max(0, Math.min(100, snap.stamina));
-      this.staminaTextEl.textContent = snap.isExhausted ? 'WINDED' : `${stamPct}%`;
-      this.staminaFillEl.style.width = `${stamPct}%`;
-      this.staminaFillEl.className = snap.isExhausted
-        ? 'hud-bar-fill hud-bar-fill--crit'
-        : 'hud-bar-fill hud-bar-fill--stamina';
+      setText(this.staminaTextEl, snap.isExhausted ? 'WINDED' : `${stamPct}%`);
+      setStyle(this.staminaFillEl, 'width', `${stamPct}%`);
+      setClass(
+        this.staminaFillEl,
+        snap.isExhausted ? 'hud-bar-fill hud-bar-fill--crit' : 'hud-bar-fill hud-bar-fill--stamina',
+      );
 
       this.renderVehicleStats(snap.nearbyVehicleSpec);
     }
 
     if (snap.mode === 'driving' && snap.integrity <= 0) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = '500 WRECKED · [Y] REPAIR';
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, '500 WRECKED · [Y] REPAIR');
     } else if (snap.isSwimming) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = 'SWIMMING';
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, 'SWIMMING');
     } else if (snap.isCarSurfing) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = 'CAR SURFING';
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, 'CAR SURFING');
     } else if (snap.isAirborne) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = 'AIRBORNE';
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, 'AIRBORNE');
     } else if (snap.isSprinting) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = 'SPRINTING';
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, 'SPRINTING');
     } else if (snap.mode === 'foot' && snap.isExhausted) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = 'WINDED';
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, 'WINDED');
     } else if (snap.isDrifting && snap.liveDriftPoints > 0) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = `DRIFT +${snap.liveDriftPoints}`;
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, `DRIFT +${snap.liveDriftPoints}`);
     } else if (snap.isHandbraking) {
-      this.driftBadgeEl.style.display = 'inline-block';
-      this.driftBadgeEl.textContent = 'HANDBRAKE';
+      setStyle(this.driftBadgeEl, 'display', 'inline-block');
+      setText(this.driftBadgeEl, 'HANDBRAKE');
     } else {
-      this.driftBadgeEl.style.display = 'none';
+      setStyle(this.driftBadgeEl, 'display', 'none');
     }
 
-    this.dexBtn.textContent = `RFC DEX ${snap.rfcsDiscovered}/${snap.rfcsTotal} [TAB]`;
-    this.missionsBtn.textContent = snap.activeMission
-      ? `DRAFT ACTIVE [J]`
-      : `MISSIONS ${snap.missionsCompletedCount}/${snap.missionsTotalCount} [J]`;
+    setText(this.dexBtn, `RFC DEX ${snap.rfcsDiscovered}/${snap.rfcsTotal} [TAB]`);
+    setText(
+      this.missionsBtn,
+      snap.activeMission
+        ? `DRAFT ACTIVE [J]`
+        : `MISSIONS ${snap.missionsCompletedCount}/${snap.missionsTotalCount} [J]`,
+    );
 
     // Render active Internet-Draft card ONLY when a mission is active!
     if (snap.activeMission) {
-      this.activeMissionCardEl.style.display = 'block';
-      this.activeMissionCodeEl.textContent = `INTERNET-DRAFT · ${snap.activeMission.spec.code}`;
-      this.activeMissionTitleEl.textContent = snap.activeMission.spec.title.toUpperCase();
-      this.activeMissionObjEl.replaceChildren();
-
-      for (const obj of snap.activeMission.objectives) {
-        const row = el('div', `hud-draft-obj hud-draft-obj--${obj.status}`);
-        const mark = obj.status === 'completed' ? '✓' : obj.status === 'violated' ? '✕' : '○';
-        row.append(
-          el('span', `hud-bcp-pill hud-bcp-pill--${obj.spec.level.toLowerCase()}`, obj.spec.level),
-          el('span', 'hud-draft-obj-label', `${mark} ${obj.spec.label}`),
-        );
-        this.activeMissionObjEl.append(row);
+      setStyle(this.activeMissionCardEl, 'display', 'block');
+      setText(this.activeMissionCodeEl, `INTERNET-DRAFT · ${snap.activeMission.spec.code}`);
+      setText(this.activeMissionTitleEl, snap.activeMission.spec.title.toUpperCase());
+      const { objectives } = snap.activeMission;
+      const objectivesKey = objectives.map((obj) => `${obj.status} ${obj.spec.label}`).join('|');
+      if (objectivesKey !== this.objectivesKey) {
+        this.objectivesKey = objectivesKey;
+        this.activeMissionObjEl.replaceChildren();
+        for (const obj of objectives) {
+          const row = el('div', `hud-draft-obj hud-draft-obj--${obj.status}`);
+          const mark = obj.status === 'completed' ? '✓' : obj.status === 'violated' ? '✕' : '○';
+          row.append(
+            el('span', `hud-bcp-pill hud-bcp-pill--${obj.spec.level.toLowerCase()}`, obj.spec.level),
+            el('span', 'hud-draft-obj-label', `${mark} ${obj.spec.label}`),
+          );
+          this.activeMissionObjEl.append(row);
+        }
       }
 
       const live = snap.missionLive;
       if (live && live.timeLeftSeconds !== null) {
-        this.activeMissionTimerEl.style.display = 'block';
-        this.activeMissionTimerEl.textContent = `⏱ TTL ${live.timeLeftSeconds}s`;
+        setStyle(this.activeMissionTimerEl, 'display', 'block');
+        setText(this.activeMissionTimerEl, `⏱ TTL ${live.timeLeftSeconds}s`);
         this.activeMissionTimerEl.classList.toggle(
           'hud-draft-timer--urgent',
           live.timeLeftSeconds <= 12,
         );
       } else {
-        this.activeMissionTimerEl.style.display = 'none';
+        setStyle(this.activeMissionTimerEl, 'display', 'none');
       }
       if (live && live.humRatio !== null) {
-        this.activeMissionHumWrapEl.style.display = 'block';
+        setStyle(this.activeMissionHumWrapEl, 'display', 'block');
         const humPct = Math.round(live.humRatio * 100);
-        this.activeMissionHumFillEl.style.width = `${humPct}%`;
-        this.activeMissionHumTextEl.textContent = `🎺 HUM FOR CONSENSUS ${humPct}%`;
+        setStyle(this.activeMissionHumFillEl, 'width', `${humPct}%`);
+        setText(this.activeMissionHumTextEl, `🎺 HUM FOR CONSENSUS ${humPct}%`);
       } else {
-        this.activeMissionHumWrapEl.style.display = 'none';
+        setStyle(this.activeMissionHumWrapEl, 'display', 'none');
       }
 
       const wp = snap.activeMission.activeWaypoint?.waypoint;
@@ -896,62 +1001,65 @@ export class HudOverlay {
           snap.playerAngle,
           activeAvoidZones(snap.activeMission),
         );
-        this.activeMissionDistEl.textContent = `★ ${wp.label} · ${navRoute.instructionText}`;
-        this.activeMissionDistEl.style.display = 'block';
+        setText(this.activeMissionDistEl, `★ ${wp.label} · ${navRoute.instructionText}`);
+        setStyle(this.activeMissionDistEl, 'display', 'block');
       } else {
-        this.activeMissionDistEl.style.display = 'none';
+        setStyle(this.activeMissionDistEl, 'display', 'none');
       }
       this.syncGpsMinimapUi(snap, navRoute);
     } else {
-      this.activeMissionCardEl.style.display = 'none';
+      setStyle(this.activeMissionCardEl, 'display', 'none');
       this.syncGpsMinimapUi(snap, null);
     }
 
     // Money & Wanted
-    this.moneyEl.textContent = `$${snap.money.toLocaleString('en-US')}`;
+    setText(this.moneyEl, `$${snap.money.toLocaleString('en-US')}`);
     const filled = '★'.repeat(snap.wantedStars);
     const empty = '☆'.repeat(5 - snap.wantedStars);
-    this.wantedStarsEl.textContent = `${filled}${empty}`;
+    setText(this.wantedStarsEl, `${filled}${empty}`);
     this.wantedStarsEl.classList.toggle('hud-wanted-stars--active', snap.wantedStars > 0);
     this.wantedStarsEl.classList.toggle(
       'hud-wanted-stars--evading',
       snap.wantedStars > 0 && snap.wantedEvading && !snap.settings.reducedMotion,
     );
-    this.wantedLabelEl.textContent =
+    setText(
+      this.wantedLabelEl,
       snap.wantedStars > 0
         ? `${snap.wantedLabel}${snap.wantedEvading ? ' · EVADING' : ''}`
         : snap.cheatsUsed
           ? 'FREE ROAM · CHEATS ON'
-          : 'FREE ROAM · COMPLIANT';
+          : 'FREE ROAM · COMPLIANT',
+    );
 
     if (snap.bustProgress > 0.05) {
-      this.bustBarWrapEl.style.display = 'block';
-      this.bustBarFillEl.style.width = `${Math.round(snap.bustProgress * 100)}%`;
+      setStyle(this.bustBarWrapEl, 'display', 'block');
+      setStyle(this.bustBarFillEl, 'width', `${Math.round(snap.bustProgress * 100)}%`);
     } else {
-      this.bustBarWrapEl.style.display = 'none';
+      setStyle(this.bustBarWrapEl, 'display', 'none');
     }
 
     // Chaos Combo
     if (snap.chaosScore > 0) {
-      this.chaosBoxEl.style.display = 'block';
-      this.chaosScoreEl.textContent = (snap.chaosScore * snap.chaosMultiplier).toLocaleString('en-US');
-      this.chaosMultEl.textContent = `×${snap.chaosMultiplier}`;
-      this.chaosActionEl.textContent = snap.chaosLastAction ?? '';
-      this.chaosTimerFillEl.style.width = `${Math.round(snap.chaosTimerRatio * 100)}%`;
+      setStyle(this.chaosBoxEl, 'display', 'block');
+      setText(this.chaosScoreEl, (snap.chaosScore * snap.chaosMultiplier).toLocaleString('en-US'));
+      setText(this.chaosMultEl, `×${snap.chaosMultiplier}`);
+      setText(this.chaosActionEl, snap.chaosLastAction ?? '');
+      setStyle(this.chaosTimerFillEl, 'width', `${Math.round(snap.chaosTimerRatio * 100)}%`);
     } else {
-      this.chaosBoxEl.style.display = 'none';
+      setStyle(this.chaosBoxEl, 'display', 'none');
     }
 
     // City Event
     if (snap.activeCityEvent) {
-      this.eventPillEl.style.display = 'block';
-      this.eventPillEl.textContent = `⚡ ${snap.activeCityEvent.title} · ${snap.activeCityEvent.remainingSeconds}s`;
+      setStyle(this.eventPillEl, 'display', 'block');
+      const { title, remainingSeconds } = snap.activeCityEvent;
+      setText(this.eventPillEl, `⚡ ${title} · ${remainingSeconds}s`);
     } else {
-      this.eventPillEl.style.display = 'none';
+      setStyle(this.eventPillEl, 'display', 'none');
     }
 
     // Radio Ticker
-    this.radioBarEl.textContent = `📻 ${snap.radioStationName} · ${snap.radioTicker}`;
+    setText(this.radioBarEl, `📻 ${snap.radioStationName} · ${snap.radioTicker}`);
 
     this.touchControls.sync({
       visible: this.activeModal === 'none',
@@ -961,19 +1069,28 @@ export class HudOverlay {
     });
 
     if (snap.promptText) {
-      this.promptEl.textContent = snap.promptText;
+      setText(this.promptEl, snap.promptText);
       this.promptEl.classList.add('hud-prompt--visible');
     } else {
       this.promptEl.classList.remove('hud-prompt--visible');
     }
 
-    this.fpsEl.textContent = `${snap.fps} FPS · 🏆 ${snap.achievementsUnlocked}/${snap.achievementsTotal}`;
+    // The frame rate jitters constantly; once a second is enough to read it.
+    const now = performance.now();
+    if (now - this.fpsShownAt >= 1000) {
+      this.fpsShownAt = now;
+      const trophies = `${snap.achievementsUnlocked}/${snap.achievementsTotal}`;
+      setText(this.fpsEl, `${snap.fps} FPS · 🏆 ${trophies}`);
+    }
 
-    this.muteBtn.textContent = snap.settings.muted ? '🔇' : '🔊';
+    setText(this.muteBtn, snap.settings.muted ? '🔇' : '🔊');
     this.muteBtn.classList.toggle('hud-btn--active', !snap.settings.muted);
+    const pressed = String(snap.settings.muted);
+    if (this.muteBtn.getAttribute('aria-pressed') !== pressed) {
+      this.muteBtn.setAttribute('aria-pressed', pressed);
+    }
     this.renderKeysLegend(snap.mode, snap.settings.onFootControlMode);
 
-    this.recordsEl.replaceChildren();
     const lines: readonly [string, string][] = [
       ['BEST COMBO ', `${snap.records.bestComboScore.toLocaleString('en-US')} pts`],
       ['TOP SPEED ', `${snap.records.topSpeedKmh} km/h`],
@@ -981,6 +1098,10 @@ export class HudOverlay {
       ['BEST JUMP ', `${snap.records.longestJumpMeters} m`],
       ['LONGEST ESCAPE ', `${snap.records.longestChaseSeconds} s`],
     ];
+    const recordsKey = lines.join('|');
+    if (recordsKey === this.recordsKey) return;
+    this.recordsKey = recordsKey;
+    this.recordsEl.replaceChildren();
     for (const [label, val] of lines) {
       const row = el('div');
       row.append(document.createTextNode(label), el('strong', undefined, val));
@@ -991,10 +1112,10 @@ export class HudOverlay {
   private syncGpsMinimapUi(snap: HudSnapshot, route: NavRoute | null): void {
     this.minimapCardEl.classList.toggle('hud-minimap-card--gps', route !== null);
     if (route) {
-      this.gpsBarEl.style.display = 'block';
-      this.gpsBarEl.textContent = route.instructionText;
+      setStyle(this.gpsBarEl, 'display', 'block');
+      setText(this.gpsBarEl, route.instructionText);
     } else {
-      this.gpsBarEl.style.display = 'none';
+      setStyle(this.gpsBarEl, 'display', 'none');
     }
 
     renderCityMapCanvas(this.minimapCanvas, snap, false, route);
@@ -1008,6 +1129,7 @@ export class HudOverlay {
       kind === 'briefing' ? '☎ DISPATCH · INCOMING DRAFT' : '📟 DISPATCH · ROBUSTNESS';
     this.pagerBodyEl.textContent = text;
     this.pagerEl.classList.add('hud-pager--visible');
+    this.announce(`Dispatch: ${text}`);
     if (this.pagerTimer !== null) window.clearTimeout(this.pagerTimer);
     const durationMs = Math.min(15000, 4500 + text.length * 55);
     this.pagerTimer = window.setTimeout(() => {
@@ -1022,9 +1144,16 @@ export class HudOverlay {
     }
     const toast = el('div', 'hud-toast', message);
     this.toastStackEl.append(toast);
+    this.announce(message);
     window.setTimeout(() => {
       toast.remove();
     }, 3600);
+  }
+
+  private announce(text: string): void {
+    const line = el('div', undefined, text);
+    this.announcerEl.append(line);
+    window.setTimeout(() => line.remove(), 8000);
   }
 
   destroy(): void {

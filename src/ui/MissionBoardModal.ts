@@ -1,5 +1,6 @@
 import type { MissionEngine, MissionStartContext } from '../systems/MissionEngine';
 import type { ProgressionSystem } from '../systems/ProgressionSystem';
+import { keepFocus } from './dialog';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -82,6 +83,10 @@ export class MissionBoardModal {
   }
 
   render(): void {
+    keepFocus(this.element, () => this.rebuild());
+  }
+
+  private rebuild(): void {
     const catalog = this.missions.getCatalog();
     const completedIds = this.missions.getCompletedMissionIds();
     const active = this.missions.getActiveMission();

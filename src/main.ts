@@ -18,6 +18,7 @@ import { RfcDexSystem } from './systems/RfcDexSystem';
 import { SpontaneousEventSystem } from './systems/SpontaneousEventSystem';
 import { WantedSystem } from './systems/WantedSystem';
 import { HudOverlay } from './ui/HudOverlay';
+import { followPageZoom } from './ui/pageZoom';
 import { WorldScene, type WorldSceneServices } from './world/WorldScene';
 
 function bootstrap(): void {
@@ -131,6 +132,11 @@ function bootstrap(): void {
       },
     },
     scene: [worldScene],
+  });
+
+  followPageZoom((zoomed) => {
+    document.documentElement.classList.toggle('page-zoomed', zoomed);
+    if (game.input?.touch) game.input.touch.capture = !zoomed;
   });
 
   if (import.meta.env.DEV) {

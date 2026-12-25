@@ -1,5 +1,6 @@
 import type { AchievementSystem } from '../systems/AchievementSystem';
 import type { RfcDexSystem } from '../systems/RfcDexSystem';
+import { keepFocus } from './dialog';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -106,6 +107,10 @@ export class RfcDexModal {
   }
 
   render(): void {
+    keepFocus(this.element, () => this.rebuild());
+  }
+
+  private rebuild(): void {
     const rfcProg = this.rfcDex.getProgress();
     const achProg = this.achievements.getProgress();
     this.tabRfcBtn.textContent = `RFC DEX (${rfcProg.discovered}/${rfcProg.total})`;

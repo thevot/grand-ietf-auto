@@ -8,6 +8,7 @@ import {
   upgradePrice,
   type ProgressionSystem,
 } from '../systems/ProgressionSystem';
+import { keepFocus } from './dialog';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -73,6 +74,10 @@ export class ShopModal {
   }
 
   render(): void {
+    keepFocus(this.element, () => this.rebuild());
+  }
+
+  private rebuild(): void {
     this.headerTitleEl.textContent = `503 GARAGE · TUNING SHOP · $${this.economy
       .getBalance()
       .toLocaleString('en-US')}`;
