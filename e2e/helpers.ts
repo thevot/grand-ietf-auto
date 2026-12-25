@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import type { GameEventName } from '../src/core/EventBus';
 import { GAME_CONFIG } from '../src/core/Config';
 import { createDefaultSaveData, type SaveData } from '../src/schemas/save';
 import type { DevTestHook } from '../src/dev/testHook';
@@ -95,4 +96,64 @@ export async function holdKey(page: Page, key: string, ms: number): Promise<void
   await page.keyboard.down(key);
   await page.waitForTimeout(ms);
   await page.keyboard.up(key);
+}
+
+/** The parts of the HUD snapshot the tests look at; the game publishes it about 15 times a second. */
+export async function hudState(page: Page) {
+  return page.evaluate(() => {
+    const state = window.__rfcDev!.services.store.getState();
+    return {
+      mode: state.mode,
+      speedKmh: state.speedKmh,
+      vehicleId: state.vehicleSpec?.id ?? null,
+      prompt: state.promptText,
+      money: state.money,
+      wantedStars: state.wantedStars,
+      isSwimming: state.isSwimming,
+      playerHp: state.playerHp,
+      activeMissionId: state.activeMission?.spec.id ?? null,
+      radio: state.radioStationName,
+    };
+  });
+}
+
+export interface RecordedEvent {
+  name: GameEventName;
+  payload: unknown;
+}
+
+/** Logs the named game events from now on; read them with `recordedEvents`. */
+export async function recordEvents(page: Page, ...names: GameEventName[]): Promise<void> {
+  await page.evaluate((list) => {
+    const log: RecordedEvent[] = [];
+    (window as unknown as { gameLog: RecordedEvent[] }).gameLog = log;
+    for (const name of list) {
+      window.__rfcDev!.services.bus.on(name, (payload) => log.push({ name, payload }));
+    }
+  }, names);
+}
+
+export async function recordedEvents(page: Page): Promise<RecordedEvent[]> {
+  return page.evaluate(() => (window as unknown as { gameLog: RecordedEvent[] }).gameLog);
+}
+
+/** Puts the player on foot somewhere, facing `angle` (0 is east). */
+export async function teleport(page: Page, x: number, y: number, angle = 0): Promise<void> {
+  await page.evaluate(
+    ([px, py, a]) => window.__rfcDev!.scene['player'].teleport(px, py, a),
+    [x, y, angle] as const,
+  );
+  await waitFrames(page);
+}
+
+/** Moves the car being driven and stops it, facing `angle` (0 is east). */
+export async function moveCar(page: Page, x: number, y: number, angle = 0): Promise<void> {
+  await page.evaluate(
+    ([px, py, a]) => {
+      const car = window.__rfcDev!.scene['activeVehicle']!;
+      car.sprite.setPosition(px, py).setRotation(a).setVelocity(0, 0);
+    },
+    [x, y, angle] as const,
+  );
+  await waitFrames(page);
 }
