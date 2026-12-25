@@ -61,6 +61,27 @@ export function chaseControls(args: {
   return { desiredSpeed, throttle: forwardSpeed < desiredSpeed ? 0.2 : 0, brake: 0 };
 }
 
+/** A chaser wedged this long backs away... */
+export const STUCK_AFTER_MS = 1100;
+/** ...for this long, without changing its mind as soon as it moves. */
+export const BACK_UP_MS = 650;
+
+export interface StuckState {
+  stuckMs: number;
+  backingMs: number;
+}
+
+export function stepStuck(
+  { stuckMs, backingMs }: StuckState,
+  dtMs: number,
+  wedged: boolean,
+): StuckState & { backingUp: boolean } {
+  if (backingMs > 0) return { stuckMs: 0, backingMs: backingMs - dtMs, backingUp: true };
+  const next = wedged ? stuckMs + dtMs : Math.max(0, stuckMs - dtMs * 2);
+  if (next >= STUCK_AFTER_MS) return { stuckMs: 0, backingMs: BACK_UP_MS, backingUp: false };
+  return { stuckMs: next, backingMs: 0, backingUp: false };
+}
+
 export interface Point {
   x: number;
   y: number;

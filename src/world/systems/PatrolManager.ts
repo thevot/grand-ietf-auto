@@ -9,6 +9,7 @@ import {
   isInView,
   patrolProfile,
   pickHiddenPoint,
+  stepStuck,
   type ViewRect,
 } from '../../systems/PatrolTactics';
 import { getSurfaceType } from '../CityMap';
@@ -53,6 +54,7 @@ interface PatrolUnit {
   redGlow: Phaser.GameObjects.Arc;
   cyanGlow: Phaser.GameObjects.Arc;
   stuckMs: number;
+  backingMs: number;
   barkCooldownMs: number;
   engaged: boolean;
   /** The streets to the player, while they are out of sight. */
@@ -128,6 +130,7 @@ export class PatrolManager {
         redGlow,
         cyanGlow,
         stuckMs: 0,
+        backingMs: 0,
         barkCooldownMs: 2500 + i * 900,
         engaged: false,
         route: null,
@@ -158,6 +161,7 @@ export class PatrolManager {
       u.edge = edge;
       u.engaged = false;
       u.stuckMs = 0;
+      u.backingMs = 0;
       u.route = null;
       u.vehicle.repair();
       u.vehicle.sprite.setPosition(mx, my);
@@ -271,14 +275,10 @@ export class PatrolManager {
         });
 
         // Holding at standoff distance on purpose is not being stuck
-        if (speed < 0.55 && drive.desiredSpeed > 1.5) {
-          unit.stuckMs += dtMs;
-        } else {
-          unit.stuckMs = Math.max(0, unit.stuckMs - dtMs * 2);
-        }
-
-        const reversingOut = unit.stuckMs > 1100 && unit.stuckMs < 1750;
-        if (unit.stuckMs >= 1750) unit.stuckMs = 0;
+        const stuck = stepStuck(unit, dtMs, speed < 0.55 && drive.desiredSpeed > 1.5);
+        unit.stuckMs = stuck.stuckMs;
+        unit.backingMs = stuck.backingMs;
+        const reversingOut = stuck.backingUp;
 
         const steer = reversingOut
           ? angleDiff >= 0
@@ -386,6 +386,7 @@ export class PatrolManager {
 
     unit.edge = spot.edge;
     unit.stuckMs = 0;
+    unit.backingMs = 0;
     unit.route = null;
     unit.vehicle.sprite.setPosition(spot.x, spot.y);
     unit.vehicle.sprite.setVelocity(0, 0);

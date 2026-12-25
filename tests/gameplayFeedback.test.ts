@@ -9,6 +9,7 @@ import {
   PATROL_PROFILES,
   patrolProfile,
   pickHiddenPoint,
+  stepStuck,
 } from '../src/systems/PatrolTactics';
 import { computeShorelineSegments, isPointInWater, RFC_CITY_LAYOUT } from '../src/world/CityMap';
 import { computeDrivingStep, SAND_SPEED_FACTOR } from '../src/world/DrivingPhysics';
@@ -20,6 +21,25 @@ import {
   SWIM_GRACE_MS,
 } from '../src/world/FootPhysics';
 import { hornFleeDirection } from '../src/world/hornReaction';
+
+describe('a wedged chaser', () => {
+  it('backs all the way out instead of creeping backwards', () => {
+    let state = { stuckMs: 0, backingMs: 0, backingUp: false };
+    const run = (ms: number, wedged: boolean) => {
+      const backing: boolean[] = [];
+      for (let t = 0; t < ms; t += 100) {
+        state = stepStuck(state, 100, wedged);
+        backing.push(state.backingUp);
+      }
+      return backing;
+    };
+
+    expect(run(1100, true)).not.toContain(true);
+    // It starts to move as soon as it backs up, which must not cut the manoeuvre short.
+    expect(run(700, false)).toEqual(Array(7).fill(true));
+    expect(run(100, false)).toEqual([false]);
+  });
+});
 
 describe('a chaser following the streets', () => {
   // West along a road, then south at the corner
