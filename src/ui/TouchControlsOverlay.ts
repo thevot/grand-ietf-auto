@@ -1,6 +1,15 @@
 import type { RepairHint } from '../core/GameStore';
-import { resetVirtualInput, virtualInput, type VirtualAction } from '../core/VirtualInput';
+import {
+  resetVirtualInput,
+  virtualInput,
+  type StickVector,
+  type VirtualAction,
+} from '../core/VirtualInput';
 import { setStyle, setText } from './domPatch';
+
+/** How far the joystick knob travels, and the pull below which it asks for nothing, in pixels. */
+const JOY_RADIUS = 38;
+const JOY_DEADZONE = 12;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -20,7 +29,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 export function resolveJoystickDirections(
   dx: number,
   dy: number,
-  deadzone = 12,
+  deadzone = JOY_DEADZONE,
 ): { up: boolean; down: boolean; left: boolean; right: boolean } {
   const dist = Math.hypot(dx, dy);
   if (dist < deadzone) {
@@ -33,6 +42,17 @@ export function resolveJoystickDirections(
     left: dx < -threshold,
     right: dx > threshold,
   };
+}
+
+/**
+ * The same drag as a direction and a strength: a vector that reaches length 1 at the end of the knob's
+ * travel, or null inside the dead zone. Exported for unit testing.
+ */
+export function resolveStickVector(dx: number, dy: number): StickVector | null {
+  const dist = Math.hypot(dx, dy);
+  if (dist < JOY_DEADZONE) return null;
+  const scale = Math.min(1, dist / JOY_RADIUS) / dist;
+  return { x: dx * scale, y: dy * scale };
 }
 
 export class TouchControlsOverlay {
@@ -92,6 +112,7 @@ export class TouchControlsOverlay {
       virtualInput.down = false;
       virtualInput.left = false;
       virtualInput.right = false;
+      virtualInput.stick = null;
     };
     this.joyBase.addEventListener('pointerup', endJoy);
     this.joyBase.addEventListener('pointercancel', endJoy);
@@ -184,11 +205,10 @@ export class TouchControlsOverlay {
   }
 
   private updateJoystick(clientX: number, clientY: number): void {
-    const maxRadius = 38;
     const dx = clientX - this.joyOriginX;
     const dy = clientY - this.joyOriginY;
     const dist = Math.hypot(dx, dy);
-    const clamped = dist > maxRadius ? maxRadius / dist : 1;
+    const clamped = dist > JOY_RADIUS ? JOY_RADIUS / dist : 1;
     this.joyKnob.style.transform = `translate(${dx * clamped}px, ${dy * clamped}px)`;
 
     const dirs = resolveJoystickDirections(dx, dy);
@@ -196,6 +216,7 @@ export class TouchControlsOverlay {
     virtualInput.down = dirs.down;
     virtualInput.left = dirs.left;
     virtualInput.right = dirs.right;
+    virtualInput.stick = resolveStickVector(dx, dy);
   }
 
   public releaseAll(): void {
