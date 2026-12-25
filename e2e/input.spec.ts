@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   distance,
   enterCity,
@@ -13,22 +14,20 @@ interface Calls {
   horn: number;
 }
 
-/** Counts the sounds that only a punch or a horn produce. */
+/** Counts the player's punches and horn. Traffic honks too, so the horn is read from its event. */
 async function spyOnPunchAndHorn(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const { audio } = window.__rfcDev!.services;
+    const { audio, bus } = window.__rfcDev!.services;
     const calls = { punch: 0, horn: 0 };
     (window as unknown as { calls: typeof calls }).calls = calls;
     const punch = audio.playPunchSwing.bind(audio);
-    const horn = audio.playHorn.bind(audio);
     audio.playPunchSwing = () => {
       calls.punch += 1;
       punch();
     };
-    audio.playHorn = (pitch) => {
+    bus.on('vehicle:horn', () => {
       calls.horn += 1;
-      horn(pitch);
-    };
+    });
   });
 }
 

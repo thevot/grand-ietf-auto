@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { enterCity, openGame, saveWith, seedStorage } from './helpers';
 
 test('Reset Progress does not immediately unlock the home trophy again', async ({ page }) => {

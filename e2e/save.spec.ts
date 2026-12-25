@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openGame, saveWith, seedStorage } from './helpers';
 
 test('one invalid value does not wipe money and published drafts', async ({ page }) => {

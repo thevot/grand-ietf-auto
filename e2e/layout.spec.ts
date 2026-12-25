@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { enterCity, openGame } from './helpers';
 
 /** Phones get touch emulation; the rest are plain desktop windows, some of them narrow. */

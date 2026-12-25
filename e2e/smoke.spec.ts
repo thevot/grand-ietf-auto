@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { collectErrors, distance, enterCity, holdKey, openGame, playerPosition } from './helpers';
 
 test('boots into the city, walks, opens the map and stays free of errors', async ({ page }) => {
