@@ -28,6 +28,16 @@ jobs:
       - name: Typecheck & build static bundle
         run: npm run build
 
+      - name: Browser tests (the runner's own Google Chrome)
+        run: npm run test:e2e
+
+      - name: Keep browser test traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: test-results/
+
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
