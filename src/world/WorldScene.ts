@@ -5,7 +5,7 @@ import type { SynthAudio } from '../audio/SynthAudio';
 import { GAME_CONFIG } from '../core/Config';
 import { resetVirtualInput, virtualInput } from '../core/VirtualInput';
 import { getVehicleSpecById, loadDialogues, loadVehicleSpecs } from '../core/ContentLoader';
-import type { CheatCode, EventBus } from '../core/EventBus';
+import type { EventBus } from '../core/EventBus';
 import type { GameStore } from '../core/GameStore';
 import type { SaveSystem } from '../core/SaveSystem';
 import type { AchievementSystem } from '../systems/AchievementSystem';
@@ -38,6 +38,7 @@ import { VehicleEntity } from './entities/VehicleEntity';
 import { calculatePlayerVehicleHitDamage } from './FootPhysics';
 import { RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
+import { CheatEffects } from './scene/cheats';
 import { buildCity } from './scene/city';
 import { setupCollisions } from './scene/collisions';
 import { bindControls, type ControlKeys } from './scene/controls';
@@ -88,7 +89,7 @@ export class WorldScene extends Phaser.Scene {
   patrolManager!: PatrolManager;
   private npcManager!: NpcManager;
 
-  private player!: PlayerEntity;
+  player!: PlayerEntity;
   private parkedVehicles: VehicleEntity[] = [];
   activeVehicle: VehicleEntity | null = null;
   private buildingRenderer!: Building3DRenderer;
@@ -97,14 +98,14 @@ export class WorldScene extends Phaser.Scene {
   private phoneRingSoundMs = 0;
   private dynamicProps: Phaser.Physics.Matter.Image[] = [];
   private hydrants: HydrantProp[] = [];
-  private beacons!: RfcBeacons;
+  beacons!: RfcBeacons;
   private missionMarkers!: MissionMarkers;
   private waterTiles: Phaser.GameObjects.TileSprite[] = [];
   private humHornCooldownMs = 0;
-  private ipv6Labels: Phaser.GameObjects.Text[] = [];
   private pulseClockMs = 0;
   private simulationPaused = false;
   effects!: Effects;
+  private cheatEffects!: CheatEffects;
 
   private keys!: ControlKeys;
 
@@ -124,10 +125,6 @@ export class WorldScene extends Phaser.Scene {
   private lastIntersectionId: string | null = null;
   private routingLoopCooldownMs = 0;
   private inputPaused = false;
-  private stealth404Ms = 0;
-  private wantedImmunityMs = 0;
-  private ipv6PlatesEnabled = false;
-  private retroTerminalEnabled = false;
   private speedMilestoneFired = false;
   private swimRippleMs = 0;
   private carSurfBonusCooldownMs = 0;
@@ -158,6 +155,7 @@ export class WorldScene extends Phaser.Scene {
     this.waterTiles = city.waterTiles;
     this.buildingRenderer = city.buildings;
     this.effects = new Effects(this);
+    this.cheatEffects = new CheatEffects(this);
     this.spawnParkedVehiclesAndPlayer();
     this.syncAllVehicleUpgrades();
     this.services.bus.on('upgrade:purchased', () => this.syncAllVehicleUpgrades());
@@ -253,7 +251,7 @@ export class WorldScene extends Phaser.Scene {
     });
 
     this.services.bus.on('cheat:executed', ({ code }) => {
-      this.applyCheatCode(code);
+      this.cheatEffects.apply(code);
     });
 
     this.services.bus.on('mission:completed', () => {
@@ -347,84 +345,6 @@ export class WorldScene extends Phaser.Scene {
       RFC_CITY_LAYOUT.playerStart.x,
       RFC_CITY_LAYOUT.playerStart.y,
     );
-  }
-
-  private applyCheatCode(code: CheatCode): void {
-    const px = this.activeVehicle ? this.activeVehicle.x : this.player.x;
-    const py = this.activeVehicle ? this.activeVehicle.y : this.player.y;
-
-    switch (code) {
-      case '127.0.0.1':
-        this.resetToLocalhost();
-        break;
-      case '200OK':
-        this.player.healFull();
-        if (this.activeVehicle) {
-          const wasWrecked = this.activeVehicle.isWrecked();
-          this.activeVehicle.repair();
-          this.services.audio.playRepair();
-          this.services.bus.emit('vehicle:repaired', {
-            vehicleId: this.activeVehicle.spec.id,
-            integrity: this.activeVehicle.integrity,
-            fromWrecked: wasWrecked,
-          });
-          this.effects.speechBubble(px, py - 28, '200 OK · REPAIRED!', '#69d18c');
-        } else {
-          this.services.audio.playRepair();
-          this.effects.speechBubble(px, py - 28, '200 OK · 100% HP!', '#69d18c');
-        }
-        break;
-      case '404':
-        this.stealth404Ms = 15000;
-        this.effects.speechBubble(px, py - 28, '404 NOT FOUND (STEALTH 15s)', '#57d6e6');
-        break;
-      case '418':
-        for (let i = 0; i < 8; i++) {
-          const ang = (i / 8) * Math.PI * 2;
-          this.effects.speechBubble(
-            px + Math.cos(ang) * 48,
-            py + Math.sin(ang) * 48,
-            '🫖 418 TEAPOT!',
-            '#f4d35e',
-          );
-        }
-        break;
-      case 'PING':
-        this.services.audio.playPingSonar();
-        this.effects.sonarRing(px, py, 0x57d6e6);
-        for (const b of this.beacons.uncollected()) {
-          this.effects.sonarRing(b.x, b.y, 0xf4d35e);
-        }
-        break;
-      case 'RFC1149':
-        this.services.cityEvents.triggerEvent('pigeon_takeover');
-        this.services.audio.playPigeonCoo();
-        break;
-      case 'IPV6':
-        this.ipv6PlatesEnabled = !this.ipv6PlatesEnabled;
-        if (!this.ipv6PlatesEnabled) {
-          for (const lbl of this.ipv6Labels) lbl.destroy();
-          this.ipv6Labels = [];
-        }
-        break;
-      case 'REBOOT':
-        this.services.wanted.clearWanted();
-        this.patrolManager.resetPatrols(px, py);
-        this.effects.speechBubble(px, py - 28, 'SYSTEM REBOOTED', '#69d18c');
-        break;
-      case 'MUSTNOT':
-        this.wantedImmunityMs = 30000;
-        this.services.wanted.clearWanted();
-        this.effects.speechBubble(px, py - 28, 'MUST NOT CHASE (30s)', '#69d18c');
-        break;
-      case '1337':
-        this.retroTerminalEnabled = !this.retroTerminalEnabled;
-        document.getElementById('app')?.classList.toggle('mode-1337', this.retroTerminalEnabled);
-        this.services.store.patch({ retroTerminalMode: this.retroTerminalEnabled });
-        break;
-    }
-
-    this.services.store.patch({ cheatsUsed: this.services.cheats.hasUsedGameplayCheats() });
   }
 
   private setupLivingSystems(): void {
@@ -776,7 +696,7 @@ export class WorldScene extends Phaser.Scene {
     return best;
   }
 
-  private resetToLocalhost(): void {
+  resetToLocalhost(): void {
     if (this.activeVehicle) {
       this.activeVehicle = null;
       this.player.setVisibleInWorld(true);
@@ -841,13 +761,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.routingLoopCooldownMs > 0) this.routingLoopCooldownMs -= dtMs;
     if (this.carSurfBonusCooldownMs > 0) this.carSurfBonusCooldownMs -= dtMs;
     if (this.swimRippleMs > 0) this.swimRippleMs -= dtMs;
-    if (this.stealth404Ms > 0) this.stealth404Ms = Math.max(0, this.stealth404Ms - dtMs);
-    if (this.wantedImmunityMs > 0) {
-      this.wantedImmunityMs = Math.max(0, this.wantedImmunityMs - dtMs);
-      if (this.services.wanted.getSnapshot().stars > 0) {
-        this.services.wanted.clearWanted();
-      }
-    }
+    this.cheatEffects.tick(dtMs);
 
     // During NON-COMPLIANT busted or 502 KO reconnect sequence, pause player input briefly then respawn at 127.0.0.1
     if (this.bustedFreezeMs > 0) {
@@ -1214,7 +1128,7 @@ export class WorldScene extends Phaser.Scene {
     this.trafficManager.step(dtMs, allVehicles, px, py, !this.activeVehicle);
     this.npcManager.step(dtMs, px, py, allVehicles);
 
-    const stealthActive = this.stealth404Ms > 0;
+    const { stealthActive } = this.cheatEffects;
     if (this.activeVehicle) {
       this.activeVehicle.sprite.setAlpha(stealthActive ? 0.42 : 1);
     } else {
@@ -1269,9 +1183,7 @@ export class WorldScene extends Phaser.Scene {
     this.beacons.collect(px, py);
 
     // Optional IPV6 cheat license plates floating over nearby vehicles
-    if (this.ipv6PlatesEnabled) {
-      this.syncIpv6Plates(allVehicles, px, py);
-    }
+    this.cheatEffects.syncPlates(allVehicles, px, py);
 
     const wantedSnap = this.services.wanted.getSnapshot();
     this.services.audio.updateSiren(
@@ -1425,34 +1337,6 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-  }
-
-  private syncIpv6Plates(allVehicles: readonly VehicleEntity[], px: number, py: number): void {
-    const nearby = allVehicles
-      .filter((v) => Phaser.Math.Distance.Between(v.x, v.y, px, py) < 550)
-      .slice(0, 8);
-    while (this.ipv6Labels.length < nearby.length) {
-      const idx = this.ipv6Labels.length;
-      const lbl = this.add
-        .text(0, 0, `2001:0db8:85a3::8a2e:0370:733${idx}`, {
-          fontFamily: 'Cascadia Mono, Consolas, monospace',
-          fontSize: '9px',
-          color: '#69d18c',
-          backgroundColor: 'rgba(14, 20, 27, 0.85)',
-          padding: { x: 3, y: 1 },
-        })
-        .setOrigin(0.5)
-        .setDepth(42);
-      this.ipv6Labels.push(lbl);
-    }
-    this.ipv6Labels.forEach((lbl, i) => {
-      const v = nearby[i];
-      if (!v) {
-        lbl.setVisible(false);
-        return;
-      }
-      lbl.setVisible(true).setPosition(v.x, v.y - 34);
-    });
   }
 
   private recordMetric(
