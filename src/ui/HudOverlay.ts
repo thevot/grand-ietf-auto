@@ -606,10 +606,13 @@ export class HudOverlay {
     this.unsubscribePager = deps.bus.on('dispatcher:say', ({ text, kind }) =>
       this.showPager(text, kind),
     );
-    this.unsubscribeKo = deps.bus.on('player:ko', ({ fine }) => {
+    this.unsubscribeKo = deps.bus.on('player:ko', ({ fine, cause }) => {
       this.setActiveModal('none');
-      this.bustedTitleEl.textContent = '502 BAD GATEWAY';
-      this.bustedSubEl.textContent = 'Connection lost — Knocked out by traffic.';
+      this.bustedTitleEl.textContent = cause === 'water' ? '408 REQUEST TIMEOUT' : '502 BAD GATEWAY';
+      this.bustedSubEl.textContent =
+        cause === 'water'
+          ? 'Connection lost — You stayed in the water too long.'
+          : 'Connection lost — Knocked out by traffic.';
       this.bustedFineEl.textContent =
         fine > 0
           ? `CLINIC RECONNECT: -$${fine} · ALL DISCOVERIES PRESERVED`

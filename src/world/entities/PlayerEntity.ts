@@ -6,6 +6,8 @@ import {
   createInitialStaminaState,
   stepFootJump,
   stepStamina,
+  stepSwimFatigue,
+  SWIM_GRACE_MS,
   triggerFootJump,
   type FootJumpState,
   type StaminaState,
@@ -28,6 +30,9 @@ export class PlayerEntity {
   public hp = 100;
   public readonly maxHp = 100;
   public hurtInvulnMs = 0;
+  /** Continuous time spent swimming; goes back to 0 on dry land */
+  private swimMs = 0;
+  private drowningAnnounced = false;
 
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly facingIndicator: Phaser.GameObjects.Triangle;
@@ -104,6 +109,8 @@ export class PlayerEntity {
       this.jumpState = createInitialFootJumpState();
       this.isSprinting = false;
       this.stunMs = 0;
+      this.swimMs = 0;
+      this.drowningAnnounced = false;
     }
   }
 
@@ -160,7 +167,32 @@ export class PlayerEntity {
     this.staminaState = createInitialStaminaState();
     this.hurtInvulnMs = 0;
     this.stunMs = 0;
+    this.swimMs = 0;
+    this.drowningAnnounced = false;
     this.sprite.clearTint();
+  }
+
+  /**
+   * Call once per step, after moving. Past a few seconds in the water the swimmer tires, and once
+   * the stamina is gone they lose health. The flags are true only on the step where each phase starts.
+   */
+  applySwimFatigue(dtMs: number): { startedTiring: boolean; startedDrowning: boolean; knockedOut: boolean } {
+    const wasTiring = this.swimMs > SWIM_GRACE_MS;
+    const res = stepSwimFatigue(this.swimMs, this.staminaState, this.isSwimming, dtMs);
+    this.swimMs = res.swimMs;
+    this.staminaState = res.stamina;
+
+    const prevHp = this.hp;
+    this.hp = Math.max(0, this.hp - res.hpLoss);
+    const startedDrowning = res.hpLoss > 0 && !this.drowningAnnounced;
+    if (startedDrowning) this.drowningAnnounced = true;
+    if (!this.isSwimming) this.drowningAnnounced = false;
+
+    return {
+      startedTiring: !wasTiring && this.swimMs > SWIM_GRACE_MS,
+      startedDrowning,
+      knockedOut: prevHp > 0 && this.hp <= 0,
+    };
   }
 
   /** Passively recovers stamina even while seated inside a vehicle. */

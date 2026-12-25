@@ -33,7 +33,7 @@ export interface GameEventMap {
   'npc:hit': { archetype: string; vehicleId: string; impactSpeed: number; byPlayer: boolean };
   'npc:punched': { archetype: string };
   'player:damaged': { amount: number; hp: number; maxHp: number; source: 'vehicle' };
-  'player:ko': { fine: number };
+  'player:ko': { fine: number; cause: 'vehicle' | 'water' };
   'patrol:rammed': { impactSpeed: number };
   'spot:interacted': { spotId: string; kind: string; message: string };
   'pigeon:spotted': { isCourier: boolean };

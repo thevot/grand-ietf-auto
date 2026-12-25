@@ -17,7 +17,14 @@ export interface DrivingStepInput {
   airborne: boolean;
   /** Optional surface lateral slip multiplier (> 1.0 = looser off-road drift on beach sand). */
   surfaceSlipBoost?: number;
+  /** Optional top speed and acceleration multiplier (< 1.0 = soft ground such as beach sand). */
+  surfaceSpeedFactor?: number;
 }
+
+/** Cars are a little slower on beach sand. */
+export const SAND_SPEED_FACTOR = 0.85;
+/** How fast the excess speed bleeds off when a fast car rolls onto soft ground (per 60 Hz step). */
+const SOFT_GROUND_BLEED = 0.09;
 
 export interface DrivingStepResult {
   vx: number;
@@ -44,6 +51,9 @@ export function computeDrivingStep(params: DrivingStepInput): DrivingStepResult 
   let forwardSpeed = vx * fx + vy * fy;
   let lateralSpeed = vx * rx + vy * ry;
   let nextAngle = angle;
+  const entrySpeed = forwardSpeed;
+  const speedFactor = params.surfaceSpeedFactor ?? 1;
+  const acceleration = spec.acceleration * speedFactor;
 
   if (!airborne) {
     // 1. Longitudinal acceleration / braking / reverse / handbrake
@@ -53,7 +63,7 @@ export function computeDrivingStep(params: DrivingStepInput): DrivingStepResult 
       // pulling handbrake alone screeches quickly to a stop.
       const isPowersliding = input.throttle > 0 && input.steer !== 0;
       if (isPowersliding) {
-        forwardSpeed += input.throttle * spec.acceleration * 0.45;
+        forwardSpeed += input.throttle * acceleration * 0.45;
         forwardSpeed *= 0.962;
       } else {
         const handbrakeDecel = spec.brakeForce * 1.15;
@@ -68,7 +78,7 @@ export function computeDrivingStep(params: DrivingStepInput): DrivingStepResult 
       if (input.throttle > 0) {
         // Snappy arcade low-end torque
         const torqueBoost = forwardSpeed < spec.maxSpeed * 0.45 ? 1.3 : 1.0;
-        forwardSpeed += input.throttle * spec.acceleration * torqueBoost;
+        forwardSpeed += input.throttle * acceleration * torqueBoost;
       }
 
       if (input.brake > 0) {
@@ -89,8 +99,11 @@ export function computeDrivingStep(params: DrivingStepInput): DrivingStepResult 
       forwardSpeed = 0;
     }
 
-    // Clamp forward & reverse speed
-    forwardSpeed = Math.max(-spec.reverseSpeed, Math.min(spec.maxSpeed, forwardSpeed));
+    // Clamp forward & reverse speed. Rolling onto soft ground at speed slows you down progressively
+    // instead of snapping to the lower cap.
+    const maxForward = spec.maxSpeed * speedFactor;
+    const ceiling = speedFactor < 1 ? Math.max(maxForward, entrySpeed - SOFT_GROUND_BLEED) : maxForward;
+    forwardSpeed = Math.max(-spec.reverseSpeed * speedFactor, Math.min(ceiling, forwardSpeed));
 
     // 2. Speed-dependent arcade steering (allow tiny low-speed unstuck turn when holding throttle/brake)
     const absFwd = Math.abs(forwardSpeed);

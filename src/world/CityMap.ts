@@ -890,6 +890,61 @@ export function isPointInWater(x: number, y: number): boolean {
   return false;
 }
 
+export interface ShoreSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** What is left of [from, to] after removing [lo, hi]. */
+function subtractSpan(from: number, to: number, lo: number, hi: number): [number, number][] {
+  if (hi <= from || lo >= to) return [[from, to]];
+  const left: [number, number][] = [];
+  if (lo > from) left.push([from, lo]);
+  if (hi < to) left.push([hi, to]);
+  return left;
+}
+
+/**
+ * Outline of the union of the water rectangles, i.e. only the stretches that face land. Edges where one
+ * block of sea carries on into the next, and edges on the world border, are not shores and get no foam.
+ */
+export function computeShorelineSegments(
+  rects: readonly ScenicRect[],
+  world: { width: number; height: number },
+): ShoreSegment[] {
+  const segments: ShoreSegment[] = [];
+  for (const r of rects) {
+    const edges = [
+      { horizontal: true, at: r.y, from: r.x, to: r.x + r.w, outward: -1 },
+      { horizontal: true, at: r.y + r.h, from: r.x, to: r.x + r.w, outward: 1 },
+      { horizontal: false, at: r.x, from: r.y, to: r.y + r.h, outward: -1 },
+      { horizontal: false, at: r.x + r.w, from: r.y, to: r.y + r.h, outward: 1 },
+    ];
+    for (const e of edges) {
+      if (e.at <= 0 || e.at >= (e.horizontal ? world.height : world.width)) continue;
+      // Just past this edge: whatever water covers that side removes its stretch from the outline
+      const beyond = e.at + e.outward * 0.5;
+      let open: [number, number][] = [[e.from, e.to]];
+      for (const o of rects) {
+        if (o === r) continue;
+        const [lo, hi, acrossLo, acrossHi] = e.horizontal
+          ? [o.x, o.x + o.w, o.y, o.y + o.h]
+          : [o.y, o.y + o.h, o.x, o.x + o.w];
+        if (beyond < acrossLo || beyond > acrossHi) continue;
+        open = open.flatMap(([a, b]) => subtractSpan(a, b, lo, hi));
+      }
+      for (const [a, b] of open) {
+        segments.push(
+          e.horizontal ? { x1: a, y1: e.at, x2: b, y2: e.at } : { x1: e.at, y1: a, x2: e.at, y2: b },
+        );
+      }
+    }
+  }
+  return segments;
+}
+
 export type SurfaceType = 'road' | 'sand' | 'grass' | 'water';
 
 /** Returns the ground surface type at (x, y) for terrain dust VFX and off-road traction. */

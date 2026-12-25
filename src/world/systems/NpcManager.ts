@@ -5,6 +5,7 @@ import { loadDialogues } from '../../core/ContentLoader';
 import { COURIER_PERCH, isPointInWater, RFC_CITY_LAYOUT } from '../CityMap';
 import { isPointInOrientedBox } from '../DrivingPhysics';
 import type { VehicleEntity } from '../entities/VehicleEntity';
+import { HORN_FLEE_MS, HORN_FLEE_SPEED, HORN_RADIUS, hornFleeDirection } from '../hornReaction';
 
 export type NpcArchetype = 'citizen' | 'engineer' | 'legacy';
 
@@ -24,6 +25,10 @@ interface PedestrianAgent {
   knockVy: number;
   spinRate: number;
   downMs: number;
+  /** Running away from a car horn */
+  fleeMs: number;
+  fleeVx: number;
+  fleeVy: number;
 }
 
 interface PigeonAgent {
@@ -189,7 +194,51 @@ export class NpcManager {
       knockVy: 0,
       spinRate: 0,
       downMs: 0,
+      fleeMs: 0,
+      fleeVx: 0,
+      fleeVy: 0,
     });
+  }
+
+  /** A car horn sends nearby pedestrians and pigeons scurrying out of the way. */
+  honk(x: number, y: number, heading: number): void {
+    const car = { x, y };
+    let someoneSpoke = false;
+    for (const p of this.peds) {
+      if (p.state !== 'walking') continue;
+      if (Phaser.Math.Distance.Between(p.sprite.x, p.sprite.y, x, y) > HORN_RADIUS) continue;
+      const startled = p.fleeMs <= 0;
+      const dir = hornFleeDirection(p.sprite, car, heading);
+      this.scene.tweens.killTweensOf(p.sprite);
+      p.fleeVx = dir.x * HORN_FLEE_SPEED;
+      p.fleeVy = dir.y * HORN_FLEE_SPEED;
+      p.fleeMs = HORN_FLEE_MS;
+      p.dodgeCooldownMs = HORN_FLEE_MS;
+      if (startled && !someoneSpoke) {
+        someoneSpoke = true;
+        const line =
+          this.dialogues.dodge[Math.floor(Math.random() * this.dialogues.dodge.length)] ?? 'Whoa!';
+        // Shouted from where they are jumping to, so it does not cover the car's own "HONK!"
+        this.callbacks.onSpeechBubble(
+          p.sprite.x + dir.x * 50,
+          p.sprite.y - 18 + dir.y * 50,
+          line,
+          '#f4eee3',
+        );
+      }
+    }
+
+    const pigeons = this.pigeonTakeoverActive
+      ? [...this.pigeons, ...this.extraEventPigeons]
+      : this.pigeons;
+    for (const pg of pigeons) {
+      if (Phaser.Math.Distance.Between(pg.sprite.x, pg.sprite.y, x, y) > HORN_RADIUS) continue;
+      const dir = hornFleeDirection(pg.sprite, car, heading);
+      pg.vx = dir.x * HORN_FLEE_SPEED;
+      pg.vy = dir.y * HORN_FLEE_SPEED;
+      pg.fleeMs = 950;
+      this.featherEmitter.emitParticleAt(pg.sprite.x, pg.sprite.y, 3);
+    }
   }
 
   private pickDryParkPoint(seed: number, isCourier = false): { x: number; y: number } {
@@ -358,6 +407,31 @@ export class NpcManager {
         }
       }
       if (hitOrDodged) continue;
+
+      if (p.fleeMs > 0) {
+        p.fleeMs -= dtMs;
+        const awayX = Phaser.Math.Clamp(p.sprite.x + p.fleeVx, 90, GAME_CONFIG.WORLD_WIDTH - 90);
+        const awayY = Phaser.Math.Clamp(p.sprite.y + p.fleeVy, 90, GAME_CONFIG.WORLD_HEIGHT - 90);
+        // Stop at the water's edge or at a wall
+        const intoWall = RFC_CITY_LAYOUT.buildings.some(
+          (b) => Math.abs(awayX - b.x) < b.w / 2 && Math.abs(awayY - b.y) < b.h / 2,
+        );
+        if (!intoWall && !isPointInWater(awayX, awayY)) {
+          p.sprite.x = awayX;
+          p.sprite.y = awayY;
+        }
+        p.sprite.setRotation(Math.atan2(p.fleeVy, p.fleeVx));
+        p.walkPhase += dtMs * 0.03;
+        const hurry = 1 + Math.sin(p.walkPhase) * 0.1;
+        p.sprite.setScale(hurry, 2 - hurry);
+        if (p.fleeMs <= 0) {
+          // Catch their breath, then stroll back home
+          p.pauseMs = 900;
+          p.targetX = p.homeX;
+          p.targetY = p.homeY;
+        }
+        continue;
+      }
 
       if (p.pauseMs > 0) {
         p.pauseMs -= dtMs;

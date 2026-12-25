@@ -17,12 +17,14 @@ import { generateCourierJob, type CourierJobPlan } from '../systems/CourierJobSy
 import type { EconomySystem } from '../systems/EconomySystem';
 import type { MissionEngine } from '../systems/MissionEngine';
 import { activeAvoidZones } from '../systems/MissionEngine';
+import { isPlayerAtFault } from '../systems/PatrolTactics';
 import { applyUpgrades, type ProgressionSystem } from '../systems/ProgressionSystem';
 import type { RfcDexSystem } from '../systems/RfcDexSystem';
 import type { SpontaneousEventSystem } from '../systems/SpontaneousEventSystem';
 import type { WantedSystem } from '../systems/WantedSystem';
 import { Building3DRenderer } from './Building3DRenderer';
 import {
+  computeShorelineSegments,
   findDistrictAt,
   getSurfaceType,
   isPointInWater,
@@ -30,7 +32,12 @@ import {
   spotWorksFromVehicle,
   type InteractiveSpot,
 } from './CityMap';
-import { calculateImpactDamage, isPointInOrientedBox, type DriveInput } from './DrivingPhysics';
+import {
+  calculateImpactDamage,
+  isPointInOrientedBox,
+  SAND_SPEED_FACTOR,
+  type DriveInput,
+} from './DrivingPhysics';
 import { COLLISION_CAT, PlayerEntity } from './entities/PlayerEntity';
 import { VehicleEntity } from './entities/VehicleEntity';
 import { calculatePlayerVehicleHitDamage } from './FootPhysics';
@@ -411,14 +418,21 @@ export class WorldScene extends Phaser.Scene {
 
     // Shimmering waterfront bay ocean water + crisp seawall/foam edge
     this.waterTiles = [];
-    const waterTrim = this.add.graphics().setDepth(2);
     for (const wat of RFC_CITY_LAYOUT.waterAreas) {
       const wt = this.add
         .tileSprite(wat.x + wat.w / 2, wat.y + wat.h / 2, wat.w, wat.h, ASSET_KEYS.TILE_WATER)
         .setDepth(1);
+      // Anchor the wave pattern to world coordinates so adjoining blocks read as one continuous sea
+      wt.setTilePosition(wat.x, wat.y);
       this.waterTiles.push(wt);
-      waterTrim.lineStyle(5, 0x8ef2ff, 0.55);
-      waterTrim.strokeRect(wat.x, wat.y, wat.w, wat.h);
+    }
+    // Foam only where the sea meets land, never along the seam between two blocks of water
+    const waterTrim = this.add.graphics().setDepth(2);
+    waterTrim.lineStyle(5, 0x8ef2ff, 0.55);
+    for (const s of computeShorelineSegments(RFC_CITY_LAYOUT.waterAreas, { width: w, height: h })) {
+      const capX = s.y1 === s.y2 ? 2.5 : 0;
+      const capY = s.x1 === s.x2 ? 2.5 : 0;
+      waterTrim.lineBetween(s.x1 - capX, s.y1 - capY, s.x2 + capX, s.y2 + capY);
     }
 
     // Packet Park lush green lawns + central scenic pond + vibrant flowerbeds + paths
@@ -1241,13 +1255,19 @@ export class WorldScene extends Phaser.Scene {
             }
           }
 
-          // Detect player ramming a Network Enforcement patrol cruiser
+          // Detect player ramming a Network Enforcement patrol cruiser. Being rammed BY one adds no heat,
+          // otherwise every hit would raise the stars and make the police hit even harder.
           if (
             impactSpeed > 2.6 &&
             ((vehicleA === this.activeVehicle && vehicleB && this.patrolManager.isPatrolVehicle(vehicleB)) ||
               (vehicleB === this.activeVehicle && vehicleA && this.patrolManager.isPatrolVehicle(vehicleA)))
           ) {
-            this.services.bus.emit('patrol:rammed', { impactSpeed });
+            const [mine, theirs] = vehicleA === this.activeVehicle ? [bodyA, bodyB] : [bodyB, bodyA];
+            const atFault = isPlayerAtFault(
+              { x: mine.position.x, y: mine.position.y, vx: mine.velocity.x, vy: mine.velocity.y },
+              { x: theirs.position.x, y: theirs.position.y, vx: theirs.velocity.x, vy: theirs.velocity.y },
+            );
+            if (atFault) this.services.bus.emit('patrol:rammed', { impactSpeed });
           }
 
           const hitVehicle = vehicleA ?? vehicleB;
@@ -1411,6 +1431,7 @@ export class WorldScene extends Phaser.Scene {
         this.services.audio.playHorn(this.activeVehicle.spec.enginePitch);
         this.services.bus.emit('vehicle:horn', { vehicleId: this.activeVehicle.spec.id });
         this.spawnSpeechBubble(this.activeVehicle.x, this.activeVehicle.y - 26, 'HONK!', '#e7bf6d');
+        this.npcManager.honk(this.activeVehicle.x, this.activeVehicle.y, this.activeVehicle.rotation);
       }
     };
     this.keys.h.on('down', triggerHorn);
@@ -1871,7 +1892,8 @@ export class WorldScene extends Phaser.Scene {
 
       const surface = getSurfaceType(this.activeVehicle.x, this.activeVehicle.y);
       const surfaceSlipBoost = surface === 'sand' ? 1.07 : 1.0;
-      const step = this.activeVehicle.step(input, dtMs, surfaceSlipBoost);
+      const surfaceSpeedFactor = surface === 'sand' ? SAND_SPEED_FACTOR : 1;
+      const step = this.activeVehicle.step(input, dtMs, surfaceSlipBoost, surfaceSpeedFactor);
       // Dead engine brakes decisively to a halt instead of coasting forever at 0% WRECKED
       if (wrecked) {
         const b = this.activeVehicle.getBody();
@@ -2103,6 +2125,21 @@ export class WorldScene extends Phaser.Scene {
         }
       }
 
+      // Too long in the water: stamina drains first, then health
+      const fatigue = this.player.applySwimFatigue(dtMs);
+      if (fatigue.startedTiring) {
+        this.spawnSpeechBubble(this.player.x, this.player.y - 24, 'GETTING TIRED · SWIM ASHORE', '#e7bf6d');
+      }
+      if (fatigue.startedDrowning) {
+        this.services.bus.emit('toast:show', {
+          message: 'EXHAUSTED! REACH A SHORE OR A PIER BEFORE YOU DROWN',
+        });
+      }
+      if (fatigue.knockedOut) {
+        this.spawnSpeechBubble(this.player.x, this.player.y - 26, '408 REQUEST TIMEOUT!', '#ef6363');
+        this.knockOutPlayer('water');
+      }
+
       if (footJump.justLanded) {
         this.services.audio.playFootLand(footJump.landedOnCar);
         if (footJump.landedOnCar) {
@@ -2209,6 +2246,7 @@ export class WorldScene extends Phaser.Scene {
       if (live && live.humRatio !== null && live.humRatio > 0) {
         this.humHornCooldownMs = 520;
         this.services.audio.playHorn(this.activeVehicle!.spec.enginePitch);
+        this.npcManager.honk(this.activeVehicle!.x, this.activeVehicle!.y, this.activeVehicle!.rotation);
       }
     }
     this.services.dispatcher.step(dtMs, {
@@ -2583,16 +2621,21 @@ export class WorldScene extends Phaser.Scene {
     });
 
     if (justKnockedOut) {
-      const fine = Math.min(this.services.economy.getBalance(), 50);
-      if (fine > 0) {
-        this.services.economy.spendMoney(fine, '502 Clinic Reconnect');
-      }
-      this.services.wanted.clearWanted();
-      this.services.audio.playBusted();
-      this.koFreezeMs = 2550;
-      this.services.bus.emit('player:ko', { fine });
+      this.knockOutPlayer('vehicle');
       this.spawnSpeechBubble(vehicle.x, vehicle.y - 26, '502 BAD GATEWAY!', '#ef6363');
     }
+  }
+
+  /** Clinic reconnect: a small fine, Wanted cleared, then back to 127.0.0.1 after a short pause. */
+  private knockOutPlayer(cause: 'vehicle' | 'water'): void {
+    const fine = Math.min(this.services.economy.getBalance(), 50);
+    if (fine > 0) {
+      this.services.economy.spendMoney(fine, '502 Clinic Reconnect');
+    }
+    this.services.wanted.clearWanted();
+    this.services.audio.playBusted();
+    this.koFreezeMs = 2550;
+    this.services.bus.emit('player:ko', { fine, cause });
   }
 
   private spawnWaterOrLandingRing(

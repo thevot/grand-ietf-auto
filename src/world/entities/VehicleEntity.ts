@@ -105,6 +105,7 @@ export class VehicleEntity {
     input: DriveInput,
     dtMs: number,
     surfaceSlipBoost = 1,
+    surfaceSpeedFactor = 1,
   ): {
     physics: DrivingStepResult;
     driftFinished: { points: number; durationMs: number } | null;
@@ -126,6 +127,7 @@ export class VehicleEntity {
       input,
       airborne: this.jumpState.airborne,
       surfaceSlipBoost,
+      surfaceSpeedFactor,
     });
 
     this.sprite.setVelocity(physics.vx, physics.vy);

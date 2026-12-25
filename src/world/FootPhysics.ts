@@ -76,6 +76,32 @@ export function stepStamina(
   };
 }
 
+/** Swimming is free for a few seconds; after that it wears you out and then starts to drown you. */
+export const SWIM_GRACE_MS = 5000;
+export const SWIM_STAMINA_DRAIN_PER_SEC = 10;
+export const DROWNING_HP_PER_SEC = 5;
+
+/** One step of water exposure: stamina goes first, health only once stamina is gone. */
+export function stepSwimFatigue(
+  swimMs: number,
+  stamina: StaminaState,
+  inWater: boolean,
+  dtMs: number,
+): { swimMs: number; stamina: StaminaState; hpLoss: number } {
+  if (!inWater) return { swimMs: 0, stamina, hpLoss: 0 };
+  const nextSwimMs = swimMs + dtMs;
+  if (nextSwimMs <= SWIM_GRACE_MS) return { swimMs: nextSwimMs, stamina, hpLoss: 0 };
+
+  const dtSec = dtMs / 1000;
+  const value = Math.max(0, stamina.value - SWIM_STAMINA_DRAIN_PER_SEC * dtSec);
+  return {
+    swimMs: nextSwimMs,
+    // Keeping the regen delay armed stops stamina from recovering while still in the water
+    stamina: { value, exhausted: stamina.exhausted || value <= 0, regenDelayMs: STAMINA_REGEN_DELAY_MS },
+    hpLoss: stamina.value <= 0 ? DROWNING_HP_PER_SEC * dtSec : 0,
+  };
+}
+
 /** Calculates HP damage dealt to the on-foot player when struck by a moving vehicle. */
 export function calculatePlayerVehicleHitDamage(impactSpeed: number): number {
   if (impactSpeed < 1.7) return 0;
