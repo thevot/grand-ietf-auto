@@ -43,6 +43,7 @@ import { VehicleEntity } from './entities/VehicleEntity';
 import { calculatePlayerVehicleHitDamage } from './FootPhysics';
 import { AVENUE_XS, AVENUE_YS, RoadGraph } from './RoadGraph';
 import { NpcManager } from './systems/NpcManager';
+import { Effects } from './scene/effects';
 import { PatrolManager } from './systems/PatrolManager';
 import { TrafficManager } from './systems/TrafficManager';
 
@@ -138,13 +139,7 @@ export class WorldScene extends Phaser.Scene {
   private ipv6Labels: Phaser.GameObjects.Text[] = [];
   private pulseClockMs = 0;
   private simulationPaused = false;
-  private skidPool: Phaser.GameObjects.Image[] = [];
-  private skidWriteIdx = 0;
-  private smokeEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private sparkEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private waterEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private sandEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private grassEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
+  effects!: Effects;
 
   private keys!: {
     w: Phaser.Input.Keyboard.Key;
@@ -211,7 +206,7 @@ export class WorldScene extends Phaser.Scene {
     );
 
     this.buildRfcCityEnvironment();
-    this.setupDecalsAndParticles();
+    this.effects = new Effects(this);
     this.spawnParkedVehiclesAndPlayer();
     this.syncAllVehicleUpgrades();
     this.services.bus.on('upgrade:purchased', () => this.syncAllVehicleUpgrades());
@@ -778,72 +773,6 @@ export class WorldScene extends Phaser.Scene {
       .setDepth(10);
   }
 
-  private setupDecalsAndParticles(): void {
-    // GPU-safe pooled skidmark ring buffer (zero giant framebuffer VRAM limit!)
-    this.skidPool = [];
-    for (let i = 0; i < GAME_CONFIG.MAX_SKID_DECALS; i++) {
-      const mark = this.add
-        .image(0, 0, ASSET_KEYS.FX_SKID)
-        .setDepth(6)
-        .setAlpha(0.48)
-        .setVisible(false);
-      this.skidPool.push(mark);
-    }
-    this.skidWriteIdx = 0;
-
-    this.smokeEmitter = this.add
-      .particles(0, 0, ASSET_KEYS.FX_SMOKE, {
-        lifespan: { min: 260, max: 460 },
-        speed: { min: 10, max: 32 },
-        scale: { start: 0.9, end: 2.2 },
-        alpha: { start: 0.5, end: 0 },
-        emitting: false,
-      })
-      .setDepth(19);
-
-    this.sparkEmitter = this.add
-      .particles(0, 0, ASSET_KEYS.FX_SPARK, {
-        lifespan: { min: 140, max: 280 },
-        speed: { min: 60, max: 190 },
-        scale: { start: 1.2, end: 0.2 },
-        alpha: { start: 1, end: 0 },
-        emitting: false,
-      })
-      .setDepth(35);
-
-    this.waterEmitter = this.add
-      .particles(0, 0, ASSET_KEYS.FX_WATER, {
-        lifespan: { min: 260, max: 520 },
-        speed: { min: 35, max: 145 },
-        scale: { start: 1.3, end: 0.3 },
-        alpha: { start: 0.9, end: 0 },
-        emitting: false,
-      })
-      .setDepth(36);
-
-    this.sandEmitter = this.add
-      .particles(0, 0, ASSET_KEYS.FX_SMOKE, {
-        lifespan: { min: 220, max: 420 },
-        speed: { min: 14, max: 44 },
-        scale: { start: 0.85, end: 1.9 },
-        alpha: { start: 0.52, end: 0 },
-        tint: 0xe6c885,
-        emitting: false,
-      })
-      .setDepth(19);
-
-    this.grassEmitter = this.add
-      .particles(0, 0, ASSET_KEYS.FX_SMOKE, {
-        lifespan: { min: 200, max: 380 },
-        speed: { min: 12, max: 38 },
-        scale: { start: 0.75, end: 1.6 },
-        alpha: { start: 0.45, end: 0 },
-        tint: 0x7bc286,
-        emitting: false,
-      })
-      .setDepth(19);
-  }
-
   private spawnParkedVehiclesAndPlayer(): void {
     this.parkedVehicles = RFC_CITY_LAYOUT.parkedVehicles.map((spawn) => {
       const spec = getVehicleSpecById(spawn.vehicleId);
@@ -1110,20 +1039,20 @@ export class WorldScene extends Phaser.Scene {
             integrity: this.activeVehicle.integrity,
             fromWrecked: wasWrecked,
           });
-          this.spawnSpeechBubble(px, py - 28, '200 OK · REPAIRED!', '#69d18c');
+          this.effects.speechBubble(px, py - 28, '200 OK · REPAIRED!', '#69d18c');
         } else {
           this.services.audio.playRepair();
-          this.spawnSpeechBubble(px, py - 28, '200 OK · 100% HP!', '#69d18c');
+          this.effects.speechBubble(px, py - 28, '200 OK · 100% HP!', '#69d18c');
         }
         break;
       case '404':
         this.stealth404Ms = 15000;
-        this.spawnSpeechBubble(px, py - 28, '404 NOT FOUND (STEALTH 15s)', '#57d6e6');
+        this.effects.speechBubble(px, py - 28, '404 NOT FOUND (STEALTH 15s)', '#57d6e6');
         break;
       case '418':
         for (let i = 0; i < 8; i++) {
           const ang = (i / 8) * Math.PI * 2;
-          this.spawnSpeechBubble(
+          this.effects.speechBubble(
             px + Math.cos(ang) * 48,
             py + Math.sin(ang) * 48,
             '🫖 418 TEAPOT!',
@@ -1133,9 +1062,9 @@ export class WorldScene extends Phaser.Scene {
         break;
       case 'PING':
         this.services.audio.playPingSonar();
-        this.spawnSonarRing(px, py, 0x57d6e6);
+        this.effects.sonarRing(px, py, 0x57d6e6);
         for (const b of this.beacons) {
-          if (!b.collected) this.spawnSonarRing(b.x, b.y, 0xf4d35e);
+          if (!b.collected) this.effects.sonarRing(b.x, b.y, 0xf4d35e);
         }
         break;
       case 'RFC1149':
@@ -1152,12 +1081,12 @@ export class WorldScene extends Phaser.Scene {
       case 'REBOOT':
         this.services.wanted.clearWanted();
         this.patrolManager.resetPatrols(px, py);
-        this.spawnSpeechBubble(px, py - 28, 'SYSTEM REBOOTED', '#69d18c');
+        this.effects.speechBubble(px, py - 28, 'SYSTEM REBOOTED', '#69d18c');
         break;
       case 'MUSTNOT':
         this.wantedImmunityMs = 30000;
         this.services.wanted.clearWanted();
-        this.spawnSpeechBubble(px, py - 28, 'MUST NOT CHASE (30s)', '#69d18c');
+        this.effects.speechBubble(px, py - 28, 'MUST NOT CHASE (30s)', '#69d18c');
         break;
       case '1337':
         this.retroTerminalEnabled = !this.retroTerminalEnabled;
@@ -1169,28 +1098,14 @@ export class WorldScene extends Phaser.Scene {
     this.services.store.patch({ cheatsUsed: this.services.cheats.hasUsedGameplayCheats() });
   }
 
-  private spawnSonarRing(x: number, y: number, color: number): void {
-    const ring = this.add.circle(x, y, 16, color, 0.08).setStrokeStyle(3, color, 0.95).setDepth(75);
-    this.tweens.add({
-      targets: ring,
-      radius: 190,
-      scaleX: 8,
-      scaleY: 8,
-      alpha: 0,
-      duration: 1100,
-      ease: 'Cubic.Out',
-      onComplete: () => ring.destroy(),
-    });
-  }
-
   private setupLivingSystems(): void {
     this.npcManager = new NpcManager(this, {
-      onSpeechBubble: (x, y, text, color) => this.spawnSpeechBubble(x, y, text, color),
+      onSpeechBubble: (x, y, text, color) => this.effects.speechBubble(x, y, text, color),
       onPigeonFlutter: (x, y, isCourier) => {
         this.services.audio.playPigeonCoo();
         this.services.bus.emit('pigeon:spotted', { isCourier });
         if (isCourier) {
-          this.spawnSpeechBubble(x, y - 16, 'RFC 1149: AVIAN CARRIER!', '#57d6e6');
+          this.effects.speechBubble(x, y - 16, 'RFC 1149: AVIAN CARRIER!', '#57d6e6');
           this.services.bus.emit('toast:show', {
             message: '🐦 MYSTERIOUS COURIER PIGEON SPOTTED IN PACKET PARK! (RFC 1149)',
           });
@@ -1212,13 +1127,13 @@ export class WorldScene extends Phaser.Scene {
     });
 
     this.trafficManager = new TrafficManager(this, this.roadGraph, {
-      onSpeechBubble: (x, y, text, color) => this.spawnSpeechBubble(x, y, text, color),
+      onSpeechBubble: (x, y, text, color) => this.effects.speechBubble(x, y, text, color),
       onTrafficHorn: () => this.services.audio.playHorn(0.88),
       onDriverEjected: (x, y) => this.npcManager.spawnTemporaryPedestrian(x, y),
     });
 
     this.patrolManager = new PatrolManager(this, this.roadGraph, (x, y, text, color) =>
-      this.spawnSpeechBubble(x, y, text, color),
+      this.effects.speechBubble(x, y, text, color),
     );
   }
 
@@ -1257,7 +1172,7 @@ export class WorldScene extends Phaser.Scene {
               if (hitType === 'trash') {
                 const gx = vehicleA ? bodyB.position.x : bodyA.position.x;
                 const gy = vehicleA ? bodyB.position.y : bodyA.position.y;
-                this.spawnSpeechBubble(gx, gy - 16, 'DROPPED PACKETS!', '#e7bf6d');
+                this.effects.speechBubble(gx, gy - 16, 'DROPPED PACKETS!', '#e7bf6d');
               }
             }
           }
@@ -1292,10 +1207,10 @@ export class WorldScene extends Phaser.Scene {
                 });
               }
               if (justWrecked) {
-                this.sparkEmitter.emitParticleAt(hitVehicle.x, hitVehicle.y, 18);
-                this.smokeEmitter.emitParticleAt(hitVehicle.x, hitVehicle.y, 10);
+                this.effects.sparks.emitParticleAt(hitVehicle.x, hitVehicle.y, 18);
+                this.effects.smoke.emitParticleAt(hitVehicle.x, hitVehicle.y, 10);
                 this.services.audio.playImpact(1);
-                this.spawnSpeechBubble(
+                this.effects.speechBubble(
                   hitVehicle.x,
                   hitVehicle.y - 30,
                   '500 INTERNAL ENGINE ERROR!',
@@ -1320,7 +1235,7 @@ export class WorldScene extends Phaser.Scene {
                 this.services.audio.playImpact(impactSpeed / 10);
                 const contactX = (bodyA.position.x + bodyB.position.x) * 0.5;
                 const contactY = (bodyA.position.y + bodyB.position.y) * 0.5;
-                this.sparkEmitter.emitParticleAt(contactX, contactY, Math.min(12, Math.ceil(impactSpeed * 1.4)));
+                this.effects.sparks.emitParticleAt(contactX, contactY, Math.min(12, Math.ceil(impactSpeed * 1.4)));
                 if (!this.services.store.getState().settings.reducedMotion) {
                   this.cameras.main.shake(90, Math.min(0.008, impactSpeed * 0.0008));
                 }
@@ -1378,7 +1293,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.services.audio.playHydrantBurst();
     this.onPropSmashed('hydrant', true, byPlayer);
-    this.spawnSpeechBubble(hydrant.sprite.x, hydrant.sprite.y - 16, 'HYDRANT BURST!', '#57d6e6');
+    this.effects.speechBubble(hydrant.sprite.x, hydrant.sprite.y - 16, 'HYDRANT BURST!', '#57d6e6');
   }
 
   private onPropSmashed(
@@ -1437,7 +1352,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.activeVehicle && !this.inputPaused && this.bustedFreezeMs <= 0 && this.koFreezeMs <= 0) {
         this.services.audio.playHorn(this.activeVehicle.spec.enginePitch);
         this.services.bus.emit('vehicle:horn', { vehicleId: this.activeVehicle.spec.id });
-        this.spawnSpeechBubble(this.activeVehicle.x, this.activeVehicle.y - 26, 'HONK!', '#e7bf6d');
+        this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 26, 'HONK!', '#e7bf6d');
         this.npcManager.honk(this.activeVehicle.x, this.activeVehicle.y, this.activeVehicle.rotation);
       }
     };
@@ -1487,7 +1402,7 @@ export class WorldScene extends Phaser.Scene {
           integrity: this.activeVehicle.integrity,
           fromWrecked: wasWrecked,
         });
-        this.spawnSpeechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '200 OK · REPAIRED', '#69d18c');
+        this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '200 OK · REPAIRED', '#69d18c');
       }
     });
   }
@@ -1611,7 +1526,7 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    this.spawnSpeechBubble(spot.x, spot.y - 26, message, '#57d6e6');
+    this.effects.speechBubble(spot.x, spot.y - 26, message, '#57d6e6');
     this.services.bus.emit('spot:interacted', { spotId: spot.id, kind: spot.kind, message });
     this.services.bus.emit('toast:show', { message });
     if (shouldOpenShop) this.services.bus.emit('shop:open', { shopId: 'garage' });
@@ -1770,9 +1685,7 @@ export class WorldScene extends Phaser.Scene {
       this.activeVehicle = null;
       this.player.setVisibleInWorld(true);
     }
-    for (const mark of this.skidPool) {
-      mark.setVisible(false);
-    }
+    this.effects.clearSkids();
     // Reset starter TCP Classic & UDP Buggy at 127.0.0.1 Home
     for (let i = 0; i < Math.min(2, this.parkedVehicles.length); i++) {
       const spawn = RFC_CITY_LAYOUT.parkedVehicles[i]!;
@@ -1918,7 +1831,7 @@ export class WorldScene extends Phaser.Scene {
       if (!isAirborne && !wrecked && step.physics.speed > 2.2 && (surface === 'sand' || surface === 'grass')) {
         if (Math.random() < 0.45) {
           const [lw, rw] = this.activeVehicle.getRearWheelPositions();
-          const emitter = surface === 'sand' ? this.sandEmitter : this.grassEmitter;
+          const emitter = surface === 'sand' ? this.effects.sand : this.effects.grass;
           emitter.emitParticleAt(lw.x, lw.y, 1);
           emitter.emitParticleAt(rw.x, rw.y, 1);
         }
@@ -1940,16 +1853,16 @@ export class WorldScene extends Phaser.Scene {
         const hoodOffset = this.activeVehicle.spec.height * 0.32;
         const hx = this.activeVehicle.x + Math.cos(this.activeVehicle.rotation) * hoodOffset;
         const hy = this.activeVehicle.y + Math.sin(this.activeVehicle.rotation) * hoodOffset;
-        this.smokeEmitter.emitParticleAt(hx, hy, 1);
+        this.effects.smoke.emitParticleAt(hx, hy, 1);
       }
 
       if ((isDrifting || isHandbraking) && !isAirborne) {
         const [leftWheel, rightWheel] = this.activeVehicle.getRearWheelPositions();
-        this.stampSkid(leftWheel.x, leftWheel.y);
-        this.stampSkid(rightWheel.x, rightWheel.y);
+        this.effects.stampSkid(leftWheel.x, leftWheel.y);
+        this.effects.stampSkid(rightWheel.x, rightWheel.y);
         if (Math.random() < (isHandbraking ? 0.55 : 0.4)) {
-          this.smokeEmitter.emitParticleAt(leftWheel.x, leftWheel.y, 1);
-          this.smokeEmitter.emitParticleAt(rightWheel.x, rightWheel.y, 1);
+          this.effects.smoke.emitParticleAt(leftWheel.x, leftWheel.y, 1);
+          this.effects.smoke.emitParticleAt(rightWheel.x, rightWheel.y, 1);
         }
       }
 
@@ -1962,7 +1875,7 @@ export class WorldScene extends Phaser.Scene {
         this.activeVehicle.repair();
         this.garageCooldownMs = 3000;
         this.services.audio.playRepair();
-        this.spawnSpeechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '503 GARAGE · 200 OK!', '#69d18c');
+        this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 28, '503 GARAGE · 200 OK!', '#69d18c');
       }
 
       // Stunt ramp launch
@@ -1976,8 +1889,8 @@ export class WorldScene extends Phaser.Scene {
           );
           if (dist < ramp.radius && this.activeVehicle.tryLaunchRamp()) {
             this.services.audio.playJumpLaunch();
-            this.spawnWaterOrLandingRing(this.activeVehicle.x, this.activeVehicle.y, 0x57d6e6, 52, 420);
-            this.spawnSpeechBubble(this.activeVehicle.x, this.activeVehicle.y - 24, 'AIRBORNE!', '#57d6e6');
+            this.effects.ring(this.activeVehicle.x, this.activeVehicle.y, 0x57d6e6, 52, 420);
+            this.effects.speechBubble(this.activeVehicle.x, this.activeVehicle.y - 24, 'AIRBORNE!', '#57d6e6');
             break;
           }
         }
@@ -1990,7 +1903,7 @@ export class WorldScene extends Phaser.Scene {
           points: step.driftFinished.points,
           durationMs: step.driftFinished.durationMs,
         });
-        this.spawnSpeechBubble(
+        this.effects.speechBubble(
           this.activeVehicle.x,
           this.activeVehicle.y - 28,
           `+${step.driftFinished.points} DRIFT`,
@@ -2002,9 +1915,9 @@ export class WorldScene extends Phaser.Scene {
       if (step.landedDistanceMeters !== null && step.landedDistanceMeters >= 2) {
         const pts = Math.round(step.landedDistanceMeters * 25);
         this.services.audio.playJumpLand();
-        this.sparkEmitter.emitParticleAt(this.activeVehicle.x, this.activeVehicle.y, 10);
-        this.smokeEmitter.emitParticleAt(this.activeVehicle.x, this.activeVehicle.y, 8);
-        this.spawnWaterOrLandingRing(this.activeVehicle.x, this.activeVehicle.y, 0xf4d35e, 64, 480);
+        this.effects.sparks.emitParticleAt(this.activeVehicle.x, this.activeVehicle.y, 10);
+        this.effects.smoke.emitParticleAt(this.activeVehicle.x, this.activeVehicle.y, 8);
+        this.effects.ring(this.activeVehicle.x, this.activeVehicle.y, 0xf4d35e, 64, 480);
         if (!this.services.store.getState().settings.reducedMotion) {
           this.cameras.main.shake(95, 0.0055);
         }
@@ -2013,7 +1926,7 @@ export class WorldScene extends Phaser.Scene {
           distanceMeters: step.landedDistanceMeters,
           points: pts,
         });
-        this.spawnSpeechBubble(
+        this.effects.speechBubble(
           this.activeVehicle.x,
           this.activeVehicle.y - 30,
           `STUNT JUMP ${step.landedDistanceMeters}m!`,
@@ -2086,7 +1999,7 @@ export class WorldScene extends Phaser.Scene {
       currentSpeedKmh = Math.round(Math.hypot(pBody.velocity.x, pBody.velocity.y) * 5.2);
 
       if (footJump.sprinting && !isAirborne && Math.random() < 0.24) {
-        this.smokeEmitter.emitParticleAt(this.player.x, this.player.y + 4, 1);
+        this.effects.smoke.emitParticleAt(this.player.x, this.player.y + 4, 1);
       }
 
       // Check moving vehicle impacts against the on-foot player (deals real HP damage + knockback!)
@@ -2119,17 +2032,17 @@ export class WorldScene extends Phaser.Scene {
       if (this.player.isSwimming) {
         if (this.swimRippleMs <= 0) {
           this.swimRippleMs = footJump.movingInWater ? 340 : 680;
-          this.spawnWaterOrLandingRing(this.player.x, this.player.y, 0xcff7ff, 26, 620);
+          this.effects.ring(this.player.x, this.player.y, 0xcff7ff, 26, 620);
         }
         if (footJump.movingInWater && Math.random() < 0.28) {
-          this.waterEmitter.emitParticleAt(this.player.x, this.player.y, 1);
+          this.effects.water.emitParticleAt(this.player.x, this.player.y, 1);
         }
       }
 
       // Too long in the water: stamina drains first, then health
       const fatigue = this.player.applySwimFatigue(dtMs);
       if (fatigue.startedTiring) {
-        this.spawnSpeechBubble(this.player.x, this.player.y - 24, 'GETTING TIRED · SWIM ASHORE', '#e7bf6d');
+        this.effects.speechBubble(this.player.x, this.player.y - 24, 'GETTING TIRED · SWIM ASHORE', '#e7bf6d');
       }
       if (fatigue.startedDrowning) {
         this.services.bus.emit('toast:show', {
@@ -2137,7 +2050,7 @@ export class WorldScene extends Phaser.Scene {
         });
       }
       if (fatigue.knockedOut) {
-        this.spawnSpeechBubble(this.player.x, this.player.y - 26, '408 REQUEST TIMEOUT!', '#ef6363');
+        this.effects.speechBubble(this.player.x, this.player.y - 26, '408 REQUEST TIMEOUT!', '#ef6363');
         this.knockOutPlayer('water');
       }
 
@@ -2147,9 +2060,9 @@ export class WorldScene extends Phaser.Scene {
           if (this.carSurfBonusCooldownMs <= 0) {
             this.carSurfBonusCooldownMs = 4000;
             this.services.chaos.registerAction('CAR SURF', 100, true);
-            this.spawnSpeechBubble(this.player.x, this.player.y - 24, 'CAR SURF! +100', '#f4d35e');
+            this.effects.speechBubble(this.player.x, this.player.y - 24, 'CAR SURF! +100', '#f4d35e');
           } else {
-            this.spawnSpeechBubble(this.player.x, this.player.y - 24, 'CAR SURF!', '#57d6e6');
+            this.effects.speechBubble(this.player.x, this.player.y - 24, 'CAR SURF!', '#57d6e6');
           }
         }
       }
@@ -2162,8 +2075,8 @@ export class WorldScene extends Phaser.Scene {
       if (!v.sinking && !v.jumpState.airborne && isPointInWater(v.x, v.y)) {
         v.startSinking();
         this.services.audio.playWaterSplash();
-        this.waterEmitter.emitParticleAt(v.x, v.y, 18);
-        this.spawnSpeechBubble(v.x, v.y - 26, '504 GATEWAY SUBMERGED!', '#57d6e6');
+        this.effects.water.emitParticleAt(v.x, v.y, 18);
+        this.effects.speechBubble(v.x, v.y - 26, '504 GATEWAY SUBMERGED!', '#57d6e6');
 
         if (v === this.activeVehicle) {
           const ejectX = v.x;
@@ -2180,7 +2093,7 @@ export class WorldScene extends Phaser.Scene {
         }
       } else if (v.sinking) {
         if (Math.random() < 0.3) {
-          this.waterEmitter.emitParticleAt(v.x, v.y, 1);
+          this.effects.water.emitParticleAt(v.x, v.y, 1);
         }
         const finishedSinking = v.stepSinking(dtMs);
         if (finishedSinking) {
@@ -2267,7 +2180,7 @@ export class WorldScene extends Phaser.Scene {
         b.collected = true;
         b.ring.setVisible(false);
         b.label.setVisible(false);
-        this.spawnSonarRing(b.x, b.y, 0x57d6e6);
+        this.effects.sonarRing(b.x, b.y, 0x57d6e6);
         this.services.bus.emit('rfc:beacon_collected', { rfcNumber: b.rfcNumber });
       }
     }
@@ -2418,7 +2331,7 @@ export class WorldScene extends Phaser.Scene {
           this.recentIntersections = [node.id];
           this.routingLoopCooldownMs = 15000;
           this.services.bus.emit('chaos:routing_loop', { blockId: node.id });
-          this.spawnSpeechBubble(px, py - 30, '+500 ROUTING LOOP!', '#57d6e6');
+          this.effects.speechBubble(px, py - 30, '+500 ROUTING LOOP!', '#57d6e6');
           return;
         }
 
@@ -2429,13 +2342,6 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-  }
-
-  private stampSkid(x: number, y: number): void {
-    const mark = this.skidPool[this.skidWriteIdx];
-    if (!mark) return;
-    mark.setPosition(x, y).setVisible(true);
-    this.skidWriteIdx = (this.skidWriteIdx + 1) % this.skidPool.length;
   }
 
   private syncIpv6Plates(allVehicles: readonly VehicleEntity[], px: number, py: number): void {
@@ -2552,7 +2458,7 @@ export class WorldScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(reachX, reachY, prop.x, prop.y) < 30) {
         this.services.audio.playPunchHit();
         prop.setVelocity(fx * 6.5, fy * 6.5);
-        this.sparkEmitter.emitParticleAt(prop.x, prop.y, 4);
+        this.effects.sparks.emitParticleAt(prop.x, prop.y, 4);
         const kind = (prop.getData('propType') as 'cone' | 'crate' | 'trash' | undefined) ?? 'cone';
         this.onPropSmashed(kind, false, true);
         return;
@@ -2576,13 +2482,13 @@ export class WorldScene extends Phaser.Scene {
       ) {
         this.services.audio.playPunchHit();
         this.services.audio.playHorn(v.spec.enginePitch);
-        this.sparkEmitter.emitParticleAt(reachX, reachY, 5);
+        this.effects.sparks.emitParticleAt(reachX, reachY, 5);
         v.applyDamage(4, true);
         if (this.patrolManager.isPatrolVehicle(v)) {
           this.services.bus.emit('patrol:rammed', { impactSpeed: 3 });
-          this.spawnSpeechBubble(v.x, v.y - 26, '403 ASSAULT ON PATROL!', '#ef6363');
+          this.effects.speechBubble(v.x, v.y - 26, '403 ASSAULT ON PATROL!', '#ef6363');
         } else {
-          this.spawnSpeechBubble(v.x, v.y - 26, '403 HANDS OFF MY CAR!', '#f4d35e');
+          this.effects.speechBubble(v.x, v.y - 26, '403 HANDS OFF MY CAR!', '#f4d35e');
         }
         return;
       }
@@ -2609,11 +2515,11 @@ export class WorldScene extends Phaser.Scene {
     if (applied <= 0) return;
 
     this.services.audio.playPlayerHurt();
-    this.sparkEmitter.emitParticleAt(this.player.x, this.player.y, 8);
+    this.effects.sparks.emitParticleAt(this.player.x, this.player.y, 8);
     if (!this.services.store.getState().settings.reducedMotion) {
       this.cameras.main.shake(110, 0.0065);
     }
-    this.spawnSpeechBubble(this.player.x, this.player.y - 24, `OUCH! -${applied} HP`, '#ef6363');
+    this.effects.speechBubble(this.player.x, this.player.y - 24, `OUCH! -${applied} HP`, '#ef6363');
     this.services.bus.emit('player:damaged', {
       amount: applied,
       hp: this.player.hp,
@@ -2623,7 +2529,7 @@ export class WorldScene extends Phaser.Scene {
 
     if (justKnockedOut) {
       this.knockOutPlayer('vehicle');
-      this.spawnSpeechBubble(vehicle.x, vehicle.y - 26, '502 BAD GATEWAY!', '#ef6363');
+      this.effects.speechBubble(vehicle.x, vehicle.y - 26, '502 BAD GATEWAY!', '#ef6363');
     }
   }
 
@@ -2639,55 +2545,4 @@ export class WorldScene extends Phaser.Scene {
     this.services.bus.emit('player:ko', { fine, cause });
   }
 
-  private spawnWaterOrLandingRing(
-    x: number,
-    y: number,
-    color: number,
-    endRadius: number,
-    duration: number,
-  ): void {
-    const ring = this.add.circle(x, y, 8, color, 0.05).setStrokeStyle(2, color, 0.72).setDepth(14);
-    const scaleTarget = endRadius / 8;
-    this.tweens.add({
-      targets: ring,
-      scaleX: scaleTarget,
-      scaleY: scaleTarget,
-      alpha: 0,
-      duration,
-      ease: 'Cubic.Out',
-      onComplete: () => ring.destroy(),
-    });
-  }
-
-  private spawnSpeechBubble(x: number, y: number, text: string, color = '#f4eee3'): void {
-    // Depth 120 renders cleanly ABOVE all 3D building roofs (depth 60) and roof signs (depth 62)
-    const label = this.add
-      .text(x, y, text, {
-        fontFamily: 'Cascadia Mono, Consolas, monospace',
-        fontSize: '12px',
-        fontStyle: 'bold',
-        color,
-        stroke: '#0a0f15',
-        strokeThickness: 3,
-        backgroundColor: 'rgba(10, 15, 22, 0.94)',
-        padding: { x: 7, y: 4 },
-      })
-      .setOrigin(0.5)
-      .setDepth(120);
-
-    this.tweens.add({
-      targets: label,
-      y: y - 28,
-      duration: 1700,
-      ease: 'Cubic.Out',
-    });
-    this.tweens.add({
-      targets: label,
-      alpha: 0,
-      delay: 1150,
-      duration: 550,
-      ease: 'Quad.In',
-      onComplete: () => label.destroy(),
-    });
-  }
 }
