@@ -12,11 +12,7 @@ export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    const url = message.location().url;
-    // The game ships no favicon, and the browser asks for one anyway.
-    if (message.type() === 'error' && !url.endsWith('/favicon.ico')) {
-      errors.push(`${message.text()} ${url}`);
-    }
+    if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`);
   });
   return errors;
 }

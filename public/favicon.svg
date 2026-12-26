@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The TCP Classic seen from above, nose up, in the colours of its in-game sprite.
+       Coordinates are even where possible, so the 16 px icon stays sharp. -->
+  <rect width="32" height="32" rx="7" fill="#e7bf6d"/>
+  <g>
+    <path fill="#14181f" d="M6 6h2v6H6zM24 6h2v6h-2zM6 20h2v6H6zM24 20h2v6h-2z"/>
+    <rect x="8" y="2" width="16" height="28" rx="4" fill="#124e8e"/>
+    <rect x="10" y="4" width="12" height="24" rx="2" fill="#3c78b8"/>
+    <path fill="#7bd3e8" d="M10 10h12l-2 4h-8z"/>
+    <path fill="#5894d4" d="M12 14h8v6h-8z"/>
+    <path fill="#1d2d3e" d="M12 20h8v2h-8z"/>
+    <path fill="#d7e6f5" d="M14 24h4v2h-4z"/>
+    <path fill="#fff6b8" d="M10 4h4v2h-4zM18 4h4v2h-4z"/>
+    <path fill="#ff495c" d="M10 26h4v2h-4zM18 26h4v2h-4z"/>
+  </g>
+</svg>
