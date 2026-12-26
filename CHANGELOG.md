@@ -2,6 +2,12 @@
 
 All notable changes to **GRAND IETF AUTO: RFC City** are documented in this file.
 
+## [0.2.2] - 2026-12-26
+
+### Added
+- **Icon:** the browser tab and the home screen now show a little TCP Classic.
+- **Link previews:** sharing the game's address shows its name, a short description and a picture of the city.
+
 ## [0.2.1] - 2026-12-25
 
 ### Changed
